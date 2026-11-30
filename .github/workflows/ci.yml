@@ -1,0 +1,148 @@
+name: CI / CD
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('manual deploy ({0}, promote={1})', github.ref_name, inputs.promote) || github.event.head_commit.message || github.event.pull_request.title }}"
+
+# PR and push: unit tests, live tests (real Mixpanel), Docker build.
+# Push to main: all of the above, then deploy (scripts/deploy.sh): no-traffic candidate -> smoke -> 100% -> smoke.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: "Move traffic to the candidate after smoke passes (main only; other branches never promote)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PUPPETEER_SKIP_DOWNLOAD: "true" # browser tests are local only
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  live:
+    name: Live tests (real Mixpanel)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Fork PRs get no secrets; they run unit tests only.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:live
+        env:
+          MIXPANEL_TOKEN: ${{ secrets.MIXPANEL_TOKEN }}
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Build the image and check that it boots
+        run: |
+          docker build --platform=linux/amd64 -t express-proxy:ci .
+          docker run -d --name proxy -p 8080:8080 express-proxy:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/ping; then echo; docker rm -f proxy >/dev/null; exit 0; fi
+            sleep 1
+          done
+          docker logs proxy
+          exit 1
+
+  audit:
+    name: npm audit (production deps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Reports only: deploy does not wait for it, so a new advisory never blocks an urgent fix.
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+      - run: npm audit --omit=dev --audit-level=high
+
+  deploy:
+    name: Deploy to Cloud Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [unit, live, docker]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # One deploy at a time; a queued deploy waits instead of cancelling one in flight.
+    concurrency:
+      group: deploy-express-proxy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          project_id: mixpanel-gtm-training
+      - name: Deploy (candidate -> smoke -> promote -> smoke)
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          MIXPANEL_TOKEN: ${{ secrets.MIXPANEL_TOKEN }}
+          # push to main always promotes; a manual run promotes only on main and only when asked
+          PROMOTE: ${{ (github.event_name == 'push' || inputs.promote) && github.ref == 'refs/heads/main' }}
+        run: ./scripts/deploy.sh
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### express-proxy deploy: ${{ job.status }}"
+            echo "- commit: \`${{ github.sha }}\`"
+            echo "- [Cloud Run console](https://console.cloud.google.com/run/detail/us-central1/express-proxy/observability/metrics?project=mixpanel-gtm-training)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  notify-failure:
+    name: Slack alert on main failure
+    runs-on: ubuntu-latest
+    needs: [unit, live, docker, deploy]
+    if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    steps:
+      - name: Post to #fde
+        env:
+          WEBHOOK: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MSG: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: "unit=${{ needs.unit.result }} live=${{ needs.live.result }} docker=${{ needs.docker.result }} deploy=${{ needs.deploy.result }}"
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::error::SLACK_ALERT_WEBHOOK_URL is not set. This failure was not posted to Slack."
+            exit 1
+          fi
+          esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+          SUBJECT=$(printf '%s' "$MSG" | head -1 | esc)
+          # shellcheck disable=SC2016 # the backticks are Slack code formatting
+          TEXT=$(printf ':rotating_light: *%s* · CI/CD failed on main\n%s · `%s`\n%s · <%s|run>' \
+            "${REPO#*/}" "$SUBJECT" "${SHA:0:7}" "$RESULTS" "$RUN_URL")
+          jq -n --arg t "$TEXT" '{text: $t}' | curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK"

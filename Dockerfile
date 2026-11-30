@@ -1,23 +1,17 @@
-# Use the official Node.js 20 image.
-# https://hub.docker.com/_/node
-FROM node:20
+# Cloud Run image for express-proxy. Built by cloudbuild.yaml (scripts/deploy.sh, or CD on push to main).
+FROM node:24-slim
 
-# Create and change to the app directory.
 WORKDIR /usr/src/app
+ENV RUNTIME=prod PORT=8080
 
-# Copy application dependency manifests to the container image.
-# A wildcard is used to ensure both package.json AND package-lock.json are copied.
-COPY package*.json ./
+# Production dependencies only, exactly as locked.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Install production dependencies.
-RUN npm install --omit=dev
-
-# Copy local code to the container image.
+# .dockerignore is an allowlist: only server.js, components/ and the package files reach the image.
 COPY . ./
 
-# set RUNTIME = prod environment var
-ENV RUNTIME=prod
-ENV PORT=8080
-
-# Run the web service on container startup.
-CMD [ "npm", "start" ]
+# Run as the image's unprivileged user. node is PID 1, so it receives Cloud Run's SIGTERM directly.
+USER node
+EXPOSE 8080
+CMD ["node", "server.js"]

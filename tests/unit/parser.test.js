@@ -1,6 +1,6 @@
 /* cSpell:disable */
 //@ts-nocheck
-const { parseSDKData } = require('../components/parser');
+const { parseSDKData } = require('../../components/parser');
 
 describe('PARSING', () => {
 	console.error = jest.fn();

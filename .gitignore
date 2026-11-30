@@ -1,7 +1,11 @@
 .env
 node_modules
-scripts/.aws-sam
 .aws-sam
-.prettierrc
 lambda
 samconfig.toml
+
+# plans/ is tracked; data files in it are not
+plans/**/*.json
+plans/**/*.jsonl
+plans/**/*.csv
+.prettierrc

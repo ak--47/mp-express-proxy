@@ -1,9 +1,10 @@
 // A row-level Mixpanel proxy server which receives data from Mixpanel's JS Lib.
+// Hosted on Cloud Run only: service express-proxy, project mixpanel-gtm-training, us-central1.
 // by ak@mixpanel.com
 
 // DEPENDENCIES
+require('dotenv').config();
 const express = require('express');
-const app = express();
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const bodyParser = require('body-parser');
 // @ts-ignore
@@ -15,210 +16,243 @@ const slackAlerts = require('./components/slackAlerts');
 const { hpmLogProvider } = require('./components/slackAlerts');
 const proxyLogProvider = hpmLogProvider(slackAlerts);
 
-// ENV
-require('dotenv').config();
-const PORT = process.env.PORT || 8080;
-const REGION = process.env.REGION || 'US';
-let RUNTIME = process.env.RUNTIME || 'unknown';
-if (process.env.NODE_ENV) RUNTIME = process.env.NODE_ENV; // more common
-let FRONTEND_URL = process.env.FRONTEND_URL || "";
-let MIXPANEL_TOKEN = process.env.MIXPANEL_TOKEN || "";
-if (FRONTEND_URL === "none") FRONTEND_URL = "";
-if (MIXPANEL_TOKEN === "none") MIXPANEL_TOKEN = "";
-/** @type {'AWS'|'LAMBDA'|'GCP'| 'CLOUD_FUNCTIONS' | 'CLOUD_RUN' | 'AZURE_FUNCTIONS' | 'FUNCTIONS' | 'AZURE' | 'LOCAL' | string} platform */
-let PLATFORM = process.env.PLATFORM?.toUpperCase() || 'LOCAL';
-
-// MIDDLEWARE + REGIONS
-setupCORS(app);
-const BASE_URL = `https://api${REGION?.toUpperCase() === "EU" ? '-eu' : ''}.mixpanel.com`;
-// if (!MIXPANEL_TOKEN && RUNTIME !== "prod") console.error('MIXPANEL_TOKEN is not set; this is required to run the proxy server. Please set it as an environment variable.');
-
-app.use('/lib.min.js', createProxyMiddleware({
-	target: 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js',
-	changeOrigin: true,
-	pathRewrite: { '^/lib.min.js': '' },
-	logLevel: RUNTIME === "prod" ? "error" : "debug",
-	logProvider: proxyLogProvider
-}));
-
-app.use('/lib.js', createProxyMiddleware({
-	target: 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.js',
-	changeOrigin: true,
-	pathRewrite: { '^/lib.js': '' },
-	logLevel: RUNTIME === "prod" ? "error" : "debug",
-	logProvider: proxyLogProvider
-}));
-
 // custom SDK builds: /libs/mixpanel-2.83.0-ve-alpha-1.min.js -> https://cdn.mxpnl.com/libs/mixpanel-2.83.0-ve-alpha-1.min.js
 const LIB_FILE = /^\/libs\/[A-Za-z0-9._-]+\.js(\.map)?$/;
-app.use('/libs', (req, res, next) => {
-	const path = (req.originalUrl || req.url).split('?')[0];
-	if (!LIB_FILE.test(path)) return res.status(400).send('invalid lib path');
-	next();
-}, createProxyMiddleware({
-	target: 'https://cdn.mxpnl.com',
-	changeOrigin: true,
-	logLevel: RUNTIME === "prod" ? "error" : "debug",
-	logProvider: proxyLogProvider
-}));
 
-app.use('/record', createProxyMiddleware({
-	target: BASE_URL,
-	changeOrigin: true,
-	pathRewrite: { '^/record': '/record' },
-	logLevel: RUNTIME === "prod" ? "error" : "debug",
-	logProvider: proxyLogProvider
-}));
+/**
+ * Read the runtime config from the environment.
+ * @param {NodeJS.ProcessEnv} env
+ */
+function configFromEnv(env = process.env) {
+	let runtime = env.RUNTIME || 'unknown';
+	if (env.NODE_ENV) runtime = env.NODE_ENV; // more common
+	let token = env.MIXPANEL_TOKEN || '';
+	if (token === 'none') token = '';
+	return {
+		port: Number(env.PORT || 8080),
+		region: env.REGION || 'US',
+		commit: env.SERVICE_VERSION || 'local',
+		runtime,
+		token
+	};
+}
 
-app.use('/flags', createProxyMiddleware({
-	target: BASE_URL,
-	changeOrigin: true,
-	pathRewrite: { '^/flags': '/flags' },
-	logLevel: RUNTIME === "prod" ? "error" : "debug",
-	logProvider: proxyLogProvider
-}));
+// Mixpanel ingestion hosts by data residency region. https://docs.mixpanel.com/docs/privacy/eu-residency
+const API_HOSTS = {
+	us: 'https://api.mixpanel.com',
+	eu: 'https://api-eu.mixpanel.com',
+	in: 'https://api-in.mixpanel.com'
+};
+/** @typedef {keyof typeof API_HOSTS} Region */
+const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
 
+/**
+ * Build the proxy app. No side effects: it does not listen and installs no process handlers.
+ *
+ * Region routing (plans/region-routing.md): a client can put the region first in the path,
+ * e.g. api_host: '<proxy>/eu'. /eu/track, /eu/engage, /eu/groups, /eu/record, /eu/flags and
+ * /eu/ping go to api-eu.mixpanel.com (same for /us and /in). Routes with no prefix use the
+ * instance's default region (REGION). The SDK files (/lib.min.js, /lib.js, /libs/*) have no region.
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.token] forced-token mode: if set, overwrite the token on every /track, /engage, /groups record
+ * @param {string} [opts.region] the default region for unprefixed routes: 'US', 'EU' or 'IN' (anything else: US)
+ * @param {string} [opts.runtime] 'prod', 'dev', ...
+ * @param {string} [opts.commit] the deployed git commit, reported by /ping
+ * @param {Partial<Record<Region, string>>} [opts.apiHosts] override the Mixpanel API hosts (tests point them at a local fake)
+ */
+function createApp(opts = {}) {
+	const { token: MIXPANEL_TOKEN = '', runtime: RUNTIME = 'unknown' } = opts;
+	const hosts = { ...API_HOSTS, ...opts.apiHosts };
+	const requested = /** @type {Region} */ (String(opts.region || 'US').toLowerCase());
+	const DEFAULT_REGION = REGIONS.includes(requested) ? requested : 'us';
+	const app = express();
+	const logLevel = RUNTIME === 'dev' ? 'debug' : 'error';
+	// the deployed commit (cloudbuild.yaml sets SERVICE_VERSION to the image tag); smoke tests check it
+	const COMMIT = opts.commit || 'local';
 
+	// MIDDLEWARE (CORS first, so prefixed routes and their preflights get it too)
+	setupCORS(app);
 
+	// SDK FILES (region-free: cdn.mxpnl.com serves every region)
+	app.use('/lib.min.js', createProxyMiddleware({
+		target: 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js',
+		changeOrigin: true,
+		pathRewrite: { '^/lib.min.js': '' },
+		logLevel,
+		logProvider: proxyLogProvider
+	}));
 
-// PARSERS
-app.use(bodyParser.json({ limit: '10mb' }));
-app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
-app.use(bodyParser.text({ type: 'text/plain', limit: '10mb' }));
+	app.use('/lib.js', createProxyMiddleware({
+		target: 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.js',
+		changeOrigin: true,
+		pathRewrite: { '^/lib.js': '' },
+		logLevel,
+		logProvider: proxyLogProvider
+	}));
 
-// ROUTES
-app.post('/track', async (req, res) => await handleMixpanelData('track', req, res)); //? https://developer.mixpanel.com/reference/track-event
-app.post('/engage', async (req, res) => await handleMixpanelData('engage', req, res)); //? https://developer.mixpanel.com/reference/engage
-app.post('/groups', async (req, res) => await handleMixpanelData('groups', req, res)); //? https://developer.mixpanel.com/reference/groups
-app.all('/', (req, res) => res.status(200).json({ status: "OK" }));
-app.all('/ping', (req, res) => res.status(200).json({ status: "OK", message: "pong", version }));
-app.all('/decide', (req, res) => res.status(299).send({ error: "the /decide endpoint is deprecated" }));
+	app.use('/libs', (req, res, next) => {
+		const path = (req.originalUrl || req.url).split('?')[0];
+		if (!LIB_FILE.test(path)) return res.status(400).send('invalid lib path');
+		next();
+	}, createProxyMiddleware({
+		target: 'https://cdn.mxpnl.com',
+		changeOrigin: true,
+		logLevel,
+		logProvider: proxyLogProvider
+	}));
 
-// CATCHING ERRORS (after the routes, so route errors reach it as well as body-parser's)
-app.use((err, req, res, next) => {
-	// 4xx = the client sent something unreadable (bad JSON, too large, unsupported encoding); not ours to fix.
-	const rawStatus = Number(err?.status || err?.statusCode);
-	const errStatus = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
-	const firstLine = String(err?.message || err).split('\n')[0];
-	if (errStatus < 500) {
-		// a client mistake: a structured WARNING line (plain stderr would read as ERROR on Cloud Run), no stack, no alert.
-		// body-parser's err.type (e.g. encoding.unsupported) never quotes the body; a JSON parse message can.
-		console.warn(JSON.stringify({ severity: 'WARNING', message: `[express] ${errStatus} ${req.method} ${req.path}`, error: err?.type || firstLine }));
-		return res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
-	}
-	console.error(err?.stack || err);
-	// never the body, headers or query string: only route + error
-	slackAlerts.notify({
-		message: `[express] ${firstLine}`,
-		component: 'express',
-		path: `${req.method} ${req.path}`,
-		status: errStatus,
-		error: err
-	});
-	res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
-});
+	// INGESTION: /us, /eu, /in pin the region; no prefix uses the default region.
+	// Only exact lowercase prefixes match, so /xx/track still 404s and forwards nowhere.
+	for (const region of REGIONS) app.use(`/${region}`, ingestionRouter(region, true));
+	app.use(ingestionRouter(DEFAULT_REGION, false));
 
-// START
-if (PLATFORM === 'LAMBDA') PLATFORM = 'AWS';
-if (PLATFORM === 'FUNCTIONS') PLATFORM = 'AZURE';
-if (PLATFORM === 'CLOUD_FUNCTIONS') PLATFORM = 'GCP';
-if (PLATFORM === 'CLOUD_RUN') PLATFORM = 'LOCAL';
+	app.all('/', (req, res) => res.status(200).json({ status: "OK" }));
+	app.all('/decide', (req, res) => res.status(299).send({ error: "the /decide endpoint is deprecated" }));
 
-switch (PLATFORM) {
-	case 'GCP':
-		const { http } = require('@google-cloud/functions-framework');
-		http('mixpanel_proxy', app);  // Register the Express app as an HTTP function
-		module.exports = app;
-		break;
-	case 'AWS':
-		const serverless = require('serverless-http');
-		module.exports.handler = serverless(app);
-		break;
-	case 'AZURE':
-		const createHandler = require('azure-function-express').createHandler;
-		module.exports = createHandler(app);
-		break;
-	default:
-		installCrashAlerts();
-		app.listen(PORT, () => {
-			if (RUNTIME === 'dev') console.log(`proxy alive on ${PORT}`);
+	/**
+	 * The ingestion routes for one region.
+	 * @param {Region} region
+	 * @param {boolean} prefixed true when mounted at /<region>
+	 */
+	function ingestionRouter(region, prefixed) {
+		const baseUrl = hosts[region];
+		const upstream = new URL(baseUrl).host;
+		const router = express.Router();
+
+		// Express matches mount paths case-insensitively; the contract is lowercase only, so /EU/... skips this router.
+		// Then one INFO line per prefixed request, so a misrouted project shows in the logs (route only: no query, body or headers).
+		if (prefixed) router.use((req, res, next) => {
+			if (req.baseUrl !== `/${region}`) return next('router');
+			console.log(JSON.stringify({ severity: 'INFO', message: `[region] ${region} ${req.method} ${req.path} -> ${upstream}` }));
+			next();
 		});
-		break;
 
-}
+		// pass-through (streamed, not parsed). hpm forwards req.originalUrl, so strip the /<region> prefix.
+		const passthrough = createProxyMiddleware({
+			target: baseUrl,
+			changeOrigin: true,
+			...(prefixed ? { pathRewrite: { [`^/${region}/`]: '/' } } : {}),
+			logLevel,
+			logProvider: proxyLogProvider
+		});
+		router.use('/record', passthrough);
+		router.use('/flags', passthrough);
 
+		// PARSERS
+		router.use(bodyParser.json({ limit: '10mb' }));
+		router.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
+		router.use(bodyParser.text({ type: 'text/plain', limit: '10mb' }));
 
-
-/**
- * this function handles the incoming data from the Mixpanel JS lib via .track() .people.set() and .group.set()
- * @param  {'track' | 'engage' | 'groups'} type
- * @param  {import('express').Request} req
- * @param  {import('express').Response} res
- */
-async function handleMixpanelData(type, req, res) {
-	if (!type) return res.status(400).send('No type provided');
-	if (!req.body) return res.status(400).send('No data provided');
-
-	const data = parseSDKData(req.body?.data || req.body);
-
-	const endUserIp = req.headers['x-forwarded-for'] || req?.socket?.remoteAddress || req?.connection?.remoteAddress;
-
-	// mutate the data
-	data.forEach(record => {
-
-		// include token
-		if (MIXPANEL_TOKEN) {
-			if (type === 'track') record.properties.token = MIXPANEL_TOKEN;
-			if (type === 'engage') record.$token = MIXPANEL_TOKEN;
-			if (type === 'groups') record.$token = MIXPANEL_TOKEN;
-		}
-
-		// include the IP address for geo-location
-		if (req.query.ip === '1') {
-			if (type === 'track') record.properties.ip = endUserIp;
-			if (type === 'engage') record.$ip = endUserIp;
-			if (type === 'groups') record.$ip = endUserIp;
-		}
-	});
-
-	const endpointUrl = `${BASE_URL}/${type}?verbose=1`;
-
-	try {
-		const flushData = await makeRequest(endpointUrl, data);
-		res.send(flushData);
+		// ROUTES
+		router.post('/track', async (req, res) => await handleMixpanelData('track', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/track-event
+		router.post('/engage', async (req, res) => await handleMixpanelData('engage', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/engage
+		router.post('/groups', async (req, res) => await handleMixpanelData('groups', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/groups
+		router.all('/ping', (req, res) => res.status(200).json({
+			status: "OK", message: "pong", version, commit: COMMIT,
+			...(prefixed ? { region, upstream } : {})
+		}));
+		return router;
 	}
 
-	catch (error) {
-		if (RUNTIME === 'dev') console.error(error);
-		// no payload, token or headers: the route and the error only
-		console.error(JSON.stringify({ severity: 'ERROR', message: `[upstream] /${type} request failed`, error: String(error?.message || error) }));
-		slackAlerts.notify({ message: `[upstream] /${type} request failed`, component: 'upstream', path: `POST /${type}`, status: 500, error });
-		res.status(500).send(`An error occurred calling /${type}`);
-	}
-}
-
-/**
- * sends a POST request to the given URL with the given data
- * @param  {string} url
- * @param  {Object[]} data
- */
-async function makeRequest(url, data) {
-	if (RUNTIME === 'dev') console.log(`\nrequest to ${shortUrl(url)} with data:\n${pp(data)} ${sep()}`);
-
-	const request = await fetch(url, {
-		method: 'POST',
-		body: JSON.stringify(data),
-		headers: {
-			'Content-Type': 'application/json'
-		},
+	// CATCHING ERRORS (after the routes, so route errors reach it as well as body-parser's)
+	app.use((err, req, res, next) => {
+		// 4xx = the client sent something unreadable (bad JSON, too large, unsupported encoding); not ours to fix.
+		const rawStatus = Number(err?.status || err?.statusCode);
+		const errStatus = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
+		const firstLine = String(err?.message || err).split('\n')[0];
+		if (errStatus < 500) {
+			// a client mistake: a structured WARNING line (plain stderr would read as ERROR on Cloud Run), no stack, no alert.
+			// body-parser's err.type (e.g. encoding.unsupported) never quotes the body; a JSON parse message can.
+			console.warn(JSON.stringify({ severity: 'WARNING', message: `[express] ${errStatus} ${req.method} ${req.path}`, error: err?.type || firstLine }));
+			return res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
+		}
+		console.error(err?.stack || err);
+		// never the body, headers or query string: only route + error
+		slackAlerts.notify({
+			message: `[express] ${firstLine}`,
+			component: 'express',
+			path: `${req.method} ${req.path}`,
+			status: errStatus,
+			error: err
+		});
+		res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
 	});
 
-	const { status = 0, statusText = "" } = request;
-	const response = await request.json();
+	/**
+	 * this function handles the incoming data from the Mixpanel JS lib via .track() .people.set() and .group.set()
+	 * @param  {'track' | 'engage' | 'groups'} type
+	 * @param  {string} baseUrl the region's Mixpanel API host
+	 * @param  {import('express').Request} req
+	 * @param  {import('express').Response} res
+	 */
+	async function handleMixpanelData(type, baseUrl, req, res) {
+		if (!type) return res.status(400).send('No type provided');
+		if (!req.body) return res.status(400).send('No data provided');
 
-	if (RUNTIME === 'dev') console.log(`got ${status} ${statusText} from ${shortUrl(url)}:\n${pp(response)} ${sep()}`);
+		const data = parseSDKData(req.body?.data || req.body);
 
-	return response;
+		const endUserIp = req.headers['x-forwarded-for'] || req?.socket?.remoteAddress || req?.connection?.remoteAddress;
+
+		// mutate the data
+		data.forEach(record => {
+
+			// include token
+			if (MIXPANEL_TOKEN) {
+				if (type === 'track') record.properties.token = MIXPANEL_TOKEN;
+				if (type === 'engage') record.$token = MIXPANEL_TOKEN;
+				if (type === 'groups') record.$token = MIXPANEL_TOKEN;
+			}
+
+			// include the IP address for geo-location
+			if (req.query.ip === '1') {
+				if (type === 'track') record.properties.ip = endUserIp;
+				if (type === 'engage') record.$ip = endUserIp;
+				if (type === 'groups') record.$ip = endUserIp;
+			}
+		});
+
+		const endpointUrl = `${baseUrl}/${type}?verbose=1`;
+
+		try {
+			const flushData = await makeRequest(endpointUrl, data);
+			res.send(flushData);
+		}
+
+		catch (error) {
+			if (RUNTIME === 'dev') console.error(error);
+			// no payload, token or headers: the route and the error only
+			console.error(JSON.stringify({ severity: 'ERROR', message: `[upstream] /${type} request failed`, error: String(error?.message || error) }));
+			slackAlerts.notify({ message: `[upstream] /${type} request failed`, component: 'upstream', path: `POST /${type}`, status: 500, error });
+			res.status(500).send(`An error occurred calling /${type}`);
+		}
+	}
+
+	/**
+	 * sends a POST request to the given URL with the given data
+	 * @param  {string} url
+	 * @param  {Object[]} data
+	 */
+	async function makeRequest(url, data) {
+		if (RUNTIME === 'dev') console.log(`\nrequest to ${shortUrl(url)} with data:\n${pp(data)} ${sep()}`);
+
+		const request = await fetch(url, {
+			method: 'POST',
+			body: JSON.stringify(data),
+			headers: {
+				'Content-Type': 'application/json'
+			},
+		});
+
+		const { status = 0, statusText = "" } = request;
+		const response = await request.json();
+
+		if (RUNTIME === 'dev') console.log(`got ${status} ${statusText} from ${shortUrl(url)}:\n${pp(response)} ${sep()}`);
+
+		return response;
+	}
+
+	return app;
 }
 
 /**
@@ -253,7 +287,14 @@ function shortUrl(url) {
 	return new URL(url).pathname;
 }
 
+// START (only when run directly: `node server.js`; tests require() this file and listen themselves)
+if (require.main === module) {
+	const config = configFromEnv();
+	const app = createApp(config);
+	installCrashAlerts();
+	app.listen(config.port, () => {
+		if (config.runtime === 'dev') console.log(`proxy alive on ${config.port}`);
+	});
+}
 
-module.exports.parseSDKData = parseSDKData;
-module.exports.makeRequest = makeRequest;
-module.exports.handleMixpanelData = handleMixpanelData;
+module.exports = { createApp, configFromEnv, parseSDKData };
