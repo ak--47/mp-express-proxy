@@ -1,14 +1,15 @@
 # Region routing: one proxy instance for US, EU and IN projects
 
-Status: built 2026-11-30 on branch `ops/ci-cd-cloud-run-only` (`ingestionRouter` in `server.js`).
+Status: COMPLETED 2026-11-30. Shipped in PR #7 (`ingestionRouter` in `server.js`).
 Tests: `tests/unit/app.test.js` (each region, no-prefix default, unknown prefix, case, logging) and
 `tests/contract.js` (live: `/<region>/ping`, `/us/track`, `/<region>/flags/` reaches the right host).
-`tests/delivery` (local) sends through `/eu/track` and reads the events back from EU test project
-3561632 with the Export API, and checks `/eu/record` and `/eu/flags/` with the EU token.
+`tests/delivery` (local) sends through `/track`, `/us/track`, `/eu/track` and finds each event in its
+project with the Query API, and checks `/eu/record` and `/eu/flags/` with the EU token.
 Live 2026-11-30 in revision express-proxy-00043-siw. `DELIVERY_URL=<live> npm run test:delivery`
-found the EU events in project 3561632 and the US events in 3978471. Real SDK traffic
+passed 8/8 on the live URL: EU events in project 3561632, US events in 3978471. Real SDK traffic
 (`POST /eu/track/`) gets 200 from api-eu on 00043; the 73 earlier 404s were all on 00040.
-Open: look at PayPanel (project 4054566) in the EU UI. Our service account cannot read that project.
+Not checked: PayPanel's own project 4054566 (our service account cannot read it). Its SDK traffic
+gets 200 from api-eu, so look in the EU UI if a doubt comes up.
 
 Written 2026-11-30 from customer-artifacts, where the first client
 (PayPanel, an EU project) already sends traffic in this shape.

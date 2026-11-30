@@ -14,7 +14,7 @@ Shipped on branch `ops/ci-cd-cloud-run-only`.
 
 ## What changed
 
-- `server.js`: `createApp(opts)` factory (no listen on require), `PLATFORM` switch and unused `FRONTEND_URL` removed, `/ping` reports `commit`, region routing (see `../region-routing.md`).
+- `server.js`: `createApp(opts)` factory (no listen on require), `PLATFORM` switch and unused `FRONTEND_URL` removed, `/ping` reports `commit`, region routing (see `2026-11-30-region-routing.md`).
 - Tests: `tests/unit` (no network), `tests/live` and `tests/smoke` share `tests/contract.js`, `tests/browser` (local). The old Jest global setup that spawned `npm run dev` is gone.
 - Images are tagged with the commit SHA (was `:latest`), so each revision can be rolled back to.
 - Dependencies: 3 host adapters and 5 dev tools removed; `npm audit` reports 0.

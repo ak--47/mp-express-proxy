@@ -134,7 +134,7 @@ describe('forwarding to /track, /engage, /groups', () => {
 	}, 20000);
 });
 
-describe('region routing (plans/region-routing.md)', () => {
+describe('region routing (plans/completed/2026-11-30-region-routing.md)', () => {
 	let log;
 	beforeEach(() => { log = jest.spyOn(console, 'log').mockImplementation(() => { }); });
 	afterEach(() => log.mockRestore());

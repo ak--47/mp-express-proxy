@@ -49,7 +49,7 @@ const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
 /**
  * Build the proxy app. No side effects: it does not listen and installs no process handlers.
  *
- * Region routing (plans/region-routing.md): a client can put the region first in the path,
+ * Region routing (plans/completed/2026-11-30-region-routing.md): a client can put the region first in the path,
  * e.g. api_host: '<proxy>/eu'. /eu/track, /eu/engage, /eu/groups, /eu/record, /eu/flags and
  * /eu/ping go to api-eu.mixpanel.com (same for /us and /in). Routes with no prefix use the
  * instance's default region (REGION). The SDK files (/lib.min.js, /lib.js, /libs/*) have no region.
