@@ -34,7 +34,7 @@ describe('alertFormat (CommonJS port of the fleet reference)', () => {
 			'*WHO:* `aaron@mixpanel.com` / `3276012`',
 			'*WHAT:* `runner` / `POST /api/run` · `500` Internal Server Error',
 			'*WHERE:* <https://github.com/mixpanel/dm4/blob/main/server/v5/runner.js#L212|server/v5/runner.js:212>',
-			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET · +3 more since 11:02 PM',
+			'*WHEN:* 11/26/26: Thursday @ 11:15 PM ET · +3 more since 11:02 PM',
 			'*WHY:*',
 			"> TypeError: Cannot read properties of undefined (reading 'events')",
 			'```',
@@ -52,7 +52,7 @@ describe('alertFormat (CommonJS port of the fleet reference)', () => {
 			'*WHO:* _unknown caller_',
 			'*WHAT:* `Error` job failed',
 			'*WHERE:* —',
-			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET',
+			'*WHEN:* 11/26/26: Thursday @ 11:15 PM ET',
 			'*WHY:*',
 			'> upstream &lt;timeout&gt; &amp; retry'
 		].join('\n'));
@@ -108,7 +108,7 @@ describe('SlackAlerts behaviour', () => {
 			'*WHO:* _unknown caller_',
 			'*WHAT:* `upstream` / `POST /track` · `500` Internal Server Error',
 			'*WHERE:* <https://github.com/ak--47/mp-express-proxy/blob/main/server.js#L203|server.js:203>',
-			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET',
+			'*WHEN:* 11/26/26: Thursday @ 11:15 PM ET',
 			'*WHY:*'
 		]);
 		expect(text).toContain('> cause: ECONNRESET');
@@ -143,7 +143,7 @@ describe('SlackAlerts behaviour', () => {
 		advance(DEDUPE_WINDOW_MS);
 		alerts.notify({ message: 'same', component: 'express' });
 		expect(posts.length).toBe(3);
-		expect(posts[2].text).toContain('*WHEN:* Thursday 11/26/26 @ 11:45 PM ET · +3 more since 11:15 PM');
+		expect(posts[2].text).toContain('*WHEN:* 11/26/26: Thursday @ 11:45 PM ET · +3 more since 11:15 PM');
 	});
 
 	test('caps at 20 posts per rolling hour and reports the held count', async () => {
