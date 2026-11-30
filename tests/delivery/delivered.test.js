@@ -15,7 +15,7 @@ const PROJECTS = {
 const SA = process.env.MP_SERVICE_ACCOUNT;
 const SECRET = process.env.MP_SERVICE_SECRET;
 const EVENT = 'proxy delivery test';
-const POLL_MS = 5000;
+const POLL_MS = 15000;
 const DEADLINE_MS = 180000;
 
 const missing = ['MIXPANEL_TOKEN', 'MIXPANEL_EU_TOKEN', 'MP_SERVICE_ACCOUNT', 'MP_SERVICE_SECRET'].filter(k => !process.env[k]);
@@ -24,34 +24,56 @@ if (missing.length) throw new Error(`delivery tests need these in .env: ${missin
 /** YYYY-MM-DD, offset by days from today (UTC). */
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
+// Every event in this run carries this id, so one export call per region finds all of them.
+// The Export API allows 60 queries per hour: poll slowly, one call per region per round.
+const BATCH = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const pollers = {};
+
 /**
- * Poll the Export API until the event with this $insert_id shows up, or the deadline passes.
+ * Resolve with the exported event once the event with this $insert_id shows up, or reject after the deadline.
  * The date range is yesterday to today (UTC). Export rejects a to_date after the project's today, and the
  * test projects use US time zones (behind UTC), so an event's project date is never after the UTC date.
- * @returns {Promise<object>} the exported event
+ * @returns {Promise<object>}
  */
-async function waitForEvent(region, insertId) {
+function waitForEvent(region, insertId) {
+	pollers[region] ??= pollRegion(region);
+	return pollers[region].then(found => {
+		const hit = found.get(insertId);
+		if (!hit) throw new Error(`event ${insertId} did not reach the ${region} project ${PROJECTS[region].id} in ${DEADLINE_MS / 1000}s (last export answer: ${found.last})`);
+		return hit;
+	});
+}
+
+/** Poll one region until every event sent to it is exported, or the deadline passes. */
+async function pollRegion(region) {
 	const p = PROJECTS[region];
+	const expected = CASES.filter(c => c[1] === region).length;
 	const params = new URLSearchParams({
 		project_id: p.id,
 		from_date: day(-1),
 		to_date: day(0),
 		event: JSON.stringify([EVENT]),
-		where: `properties["$insert_id"] == "${insertId}"`
+		where: `properties["batch"] == "${BATCH}"`
 	});
 	const auth = `Basic ${Buffer.from(`${SA}:${SECRET}`).toString('base64')}`;
+	const found = new Map();
+	let last = 'no export answer yet';
 	const start = Date.now();
-	let last = '';
 	while (Date.now() - start < DEADLINE_MS) {
-		const res = await fetch(`${p.exportHost}/api/2.0/export?${params}`, { headers: { Authorization: auth } });
-		last = `${res.status} ${(await res.clone().text()).slice(0, 200)}`;
-		if (!res.ok) throw new Error(`export ${region} failed: ${last}`);
-		const lines = (await res.text()).split('\n').filter(Boolean);
-		const hit = lines.map(l => JSON.parse(l)).find(e => e.properties.$insert_id === insertId);
-		if (hit) return hit;
 		await new Promise(r => setTimeout(r, POLL_MS));
+		const res = await fetch(`${p.exportHost}/api/2.0/export?${params}`, { headers: { Authorization: auth } });
+		const text = await res.text();
+		last = `${res.status} ${text.slice(0, 80)}`;
+		if (res.status === 429) continue; // rate limited: wait for the next round
+		if (!res.ok) throw new Error(`export ${region} failed: ${res.status} ${text.slice(0, 200)}`);
+		for (const line of text.split('\n').filter(Boolean)) {
+			const e = JSON.parse(line);
+			found.set(e.properties.$insert_id, e);
+		}
+		if (found.size >= expected) break;
 	}
-	throw new Error(`event ${insertId} did not reach the ${region} project ${p.id} in ${DEADLINE_MS / 1000}s (last export answer: ${last})`);
+	found.last = last;
+	return found;
 }
 
 let proxy;
@@ -79,6 +101,7 @@ describe(`delivery through ${process.env.DELIVERY_URL || 'a local proxy'}`, () =
 			const record = trackRecord(PROJECTS[region].token, EVENT);
 			record.properties.route = route;
 			record.properties.encoding = encoding;
+			record.properties.batch = BATCH;
 			const body = encoding === 'json' ? JSON.stringify([record]) : formBody(record);
 			const contentType = { form: 'application/x-www-form-urlencoded', beacon: 'text/plain;charset=UTF-8', json: 'application/json' }[encoding];
 			const res = await fetch(`${baseUrl()}${route}`, { method: 'POST', headers: { 'Content-Type': contentType }, body });
