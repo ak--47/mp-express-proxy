@@ -1,7 +1,7 @@
 /* cSpell:disable */
 //@ts-nocheck
-const { formatAlert, logsExplorerUrl } = require('../components/alertFormat');
-const { SlackAlerts, hpmLogProvider, scrub, CAP_PER_HOUR, DEDUPE_WINDOW_MS } = require('../components/slackAlerts');
+const { formatAlert, logsExplorerUrl } = require('../../components/alertFormat');
+const { SlackAlerts, hpmLogProvider, scrub, CAP_PER_HOUR, DEDUPE_WINDOW_MS } = require('../../components/slackAlerts');
 
 const AT = Date.parse('2026-11-27T04:15:00Z'); // 11:15 PM ET
 const HOOK = 'https://hooks.slack.com/services/T000/B000/secretsecret';
