@@ -82,6 +82,17 @@ describe('DATA', () => {
 	});
 });
 
+describe('CLIENT ERRORS', () => {
+	test('POST /track with Content-Encoding: br → 415, not 500', async () => {
+		const response = await fetch('http://localhost:8080/track', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'br' },
+			body: JSON.stringify({ event: 'scanner probe' }),
+		});
+		expect(response.status).toBe(415);
+	});
+});
+
 describe('HEARTBEAT', () => {
 	test('/ping (GET)', async () => {
 		const response = await fetch('http://localhost:8080/ping', {
