@@ -26,30 +26,33 @@ describe('alertFormat (CommonJS port of the fleet reference)', () => {
 		const text = formatAlert({
 			service: 'DM4', title: '[runner] dungeon run failed', userId: 'aaron@mixpanel.com', clientId: '3276012',
 			component: 'runner', path: 'POST /api/run', status: 500, stack, atMs: AT, notes: ['+3 more since 11:02 PM'],
+			repoUrl: 'https://github.com/mixpanel/dm4/blob/main',
 			logsUrl: logsExplorerUrl({ project: 'mixpanel-gtm-training', service: 'dm4', needle: '[runner] dungeon run failed', atMs: AT })
 		});
 		expect(text).toBe([
 			':rotating_light: *DM4 — [runner] dungeon run failed*',
-			'*WHO:* aaron@mixpanel.com / 3276012',
-			'*WHAT:* runner / POST /api/run / 500',
-			'*WHERE:* server/v5/runner.js @ 212',
-			'*WHEN:* 11/26/26 @ 11:15 PM ET · +3 more since 11:02 PM',
+			'*WHO:* `aaron@mixpanel.com` / `3276012`',
+			'*WHAT:* `runner` / `POST /api/run` · `500` Internal Server Error',
+			'*WHERE:* <https://github.com/mixpanel/dm4/blob/main/server/v5/runner.js#L212|server/v5/runner.js:212>',
+			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET · +3 more since 11:02 PM',
 			'*WHY:*',
 			"> TypeError: Cannot read properties of undefined (reading 'events')",
-			'>     at buildEvents (/app/server/v5/runner.js:212:18)',
-			'>     at async run (/app/server/v5/runner.js:88:5)',
-			'>     at x (/app/node_modules/express/lib/router.js:1:1)',
-			'<https://console.cloud.google.com/logs/query;query=resource.type%3D%22cloud_run_revision%22%0Aresource.labels.service_name%3D%22dm4%22%0Aseverity%3E%3DERROR%0AjsonPayload.message%3A%22%5Brunner%5D%20dungeon%20run%20failed%22;timeRange=2026-11-27T03%3A15%3A00.000Z%2F2026-11-27T04%3A45%3A00.000Z;cursorTimestamp=2026-11-27T04%3A15%3A00.000Z?project=mixpanel-gtm-training|View logs in GCP>'
+			'```',
+			'at buildEvents (server/v5/runner.js:212:18)',
+			'at async run (server/v5/runner.js:88:5)',
+			'at x (node_modules/express/lib/router.js:1:1)',
+			'```',
+			'<https://console.cloud.google.com/logs/query;query=resource.type%3D%22cloud_run_revision%22%0Aresource.labels.service_name%3D%22dm4%22%0Aseverity%3E%3DERROR%0AjsonPayload.message%3A%22%5Brunner%5D%20dungeon%20run%20failed%22;timeRange=2026-11-27T03%3A15%3A00.000Z%2F2026-11-27T04%3A45%3A00.000Z;cursorTimestamp=2026-11-27T04%3A15%3A00.000Z?project=mixpanel-gtm-training|logs>'
 		].join('\n'));
 	});
 
-	test('escapes and dashes like the reference', () => {
+	test('escapes and fills empty labels like the reference', () => {
 		expect(formatAlert({ service: 'Express Proxy', title: 'upstream <timeout> & retry', atMs: AT })).toBe([
 			':rotating_light: *Express Proxy — upstream &lt;timeout&gt; &amp; retry*',
-			'*WHO:* —',
-			'*WHAT:* —',
+			'*WHO:* _unknown caller_',
+			'*WHAT:* `Error` job failed',
 			'*WHERE:* —',
-			'*WHEN:* 11/26/26 @ 11:15 PM ET',
+			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET',
 			'*WHY:*',
 			'> upstream &lt;timeout&gt; &amp; retry'
 		].join('\n'));
@@ -102,15 +105,34 @@ describe('SlackAlerts behaviour', () => {
 		const lines = text.split('\n');
 		expect(lines.slice(0, 6)).toEqual([
 			':rotating_light: *Express Proxy — [upstream] /track request failed*',
-			'*WHO:* —',
-			'*WHAT:* upstream / POST /track / 500',
-			'*WHERE:* server.js @ 203',
-			'*WHEN:* 11/26/26 @ 11:15 PM ET',
+			'*WHO:* _unknown caller_',
+			'*WHAT:* `upstream` / `POST /track` · `500` Internal Server Error',
+			'*WHERE:* <https://github.com/ak--47/mp-express-proxy/blob/main/server.js#L203|server.js:203>',
+			'*WHEN:* Thursday 11/26/26 @ 11:15 PM ET',
 			'*WHY:*'
 		]);
 		expect(text).toContain('> cause: ECONNRESET');
 		expect(text).toContain('> TypeError: fetch failed');
-		expect(lines[lines.length - 1]).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|View logs in GCP>$/);
+		expect(text).toContain('```\nat async makeRequest (server.js:203:18)\nat async handleMixpanelData (server.js:181:21)\n```');
+		expect(text).not.toContain('node:internal');
+		expect(lines[lines.length - 1]).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|logs>$/);
+	});
+
+	test('a process crash names the startup actor and links WHERE to GitHub', async () => {
+		const { alerts, posts } = harness();
+		const err = new Error('boot failed');
+		err.stack = 'Error: boot failed\n    at listen (/usr/src/app/server.js:290:9)';
+		alerts.notify({ message: '[process] uncaughtException: boot failed', component: 'process', error: err });
+		const text = posts[0].text;
+		expect(text).toContain('*WHO:* `startup` (internal)');
+		expect(text).toContain('*WHAT:* `process` · `Error` job failed');
+		expect(text).toContain('*WHERE:* <https://github.com/ak--47/mp-express-proxy/blob/main/server.js#L290|server.js:290>');
+	});
+
+	test('proxied browser traffic never gets an actor', async () => {
+		const { alerts, posts } = harness();
+		for (const component of ['express', 'upstream', 'proxy']) alerts.notify({ message: `x ${component}`, component, status: 500 });
+		expect(posts.map(p => p.text.split('\n')[1])).toEqual(Array(3).fill('*WHO:* _unknown caller_'));
 	});
 
 	test('dedupes per message | component for 30 min and reports the count', async () => {
@@ -121,7 +143,7 @@ describe('SlackAlerts behaviour', () => {
 		advance(DEDUPE_WINDOW_MS);
 		alerts.notify({ message: 'same', component: 'express' });
 		expect(posts.length).toBe(3);
-		expect(posts[2].text).toContain('*WHEN:* 11/26/26 @ 11:45 PM ET · +3 more since 11:15 PM');
+		expect(posts[2].text).toContain('*WHEN:* Thursday 11/26/26 @ 11:45 PM ET · +3 more since 11:15 PM');
 	});
 
 	test('caps at 20 posts per rolling hour and reports the held count', async () => {
@@ -185,7 +207,7 @@ describe('hpmLogProvider', () => {
 		expect(base.error).toHaveBeenCalledWith(line); // original stderr line unchanged
 		expect(posts.length).toBe(1);
 		expect(posts[0].text).toContain('*Express Proxy — [proxy] /record upstream error ECONNRESET*');
-		expect(posts[0].text).toContain('*WHAT:* proxy / /record/');
+		expect(posts[0].text).toContain('*WHAT:* `proxy` / `/record/`');
 		expect(posts[0].text).not.toContain('alice');
 	});
 

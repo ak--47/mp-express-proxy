@@ -35,6 +35,9 @@ const MAX_KEYS = 500;
 const SERVICE_NAME = 'Express Proxy';
 const GCP_PROJECT = 'mixpanel-gtm-training';
 const DEFAULT_SERVICE = 'express-proxy';
+// WHERE links. The Dockerfile copies the repo root to /usr/src/app (WORKDIR + COPY . ./),
+// so a stack path /usr/src/app/components/x.js is components/x.js at the repo root.
+const REPO_URL = 'https://github.com/ak--47/mp-express-proxy/blob/main';
 
 /**
  * Remove anything from error text that could carry tracking data: query
@@ -181,11 +184,15 @@ class SlackAlerts {
 		return formatAlert({
 			service: SERVICE_NAME,
 			title: message,
+			// No user or client id ever reaches an alert (privacy). A process crash is the
+			// only caller we can name; proxied browser traffic stays 'unknown caller'.
+			actor: component === 'process' ? 'startup' : undefined,
 			component,
 			path: info.path ? scrub(info.path) : undefined,
 			status: info.status,
 			stack,
 			detail,
+			repoUrl: REPO_URL,
 			atMs,
 			notes,
 			logsUrl: logsExplorerUrl({
