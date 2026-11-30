@@ -5,7 +5,10 @@ Tests: `tests/unit/app.test.js` (each region, no-prefix default, unknown prefix,
 `tests/contract.js` (live: `/<region>/ping`, `/us/track`, `/<region>/flags/` reaches the right host).
 `tests/delivery` (local) sends through `/eu/track` and reads the events back from EU test project
 3561632 with the Export API, and checks `/eu/record` and `/eu/flags/` with the EU token.
-Open: confirm PayPanel (project 4054566) data in its EU project after the deploy.
+Live 2026-11-30 in revision express-proxy-00043-siw. `DELIVERY_URL=<live> npm run test:delivery`
+found the EU events in project 3561632 and the US events in 3978471. Real SDK traffic
+(`POST /eu/track/`) gets 200 from api-eu on 00043; the 73 earlier 404s were all on 00040.
+Open: look at PayPanel (project 4054566) in the EU UI. Our service account cannot read that project.
 
 Written 2026-11-30 from customer-artifacts, where the first client
 (PayPanel, an EU project) already sends traffic in this shape.
