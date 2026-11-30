@@ -3,8 +3,9 @@
 Status: built 2026-11-30 on branch `ops/ci-cd-cloud-run-only` (`ingestionRouter` in `server.js`).
 Tests: `tests/unit/app.test.js` (each region, no-prefix default, unknown prefix, case, logging) and
 `tests/contract.js` (live: `/<region>/ping`, `/us/track`, `/<region>/flags/` reaches the right host).
-Open: acceptance 1-3 in the EU project 4054566 (PayPanel) after the deploy. Move this file to
-`completed/` once they pass.
+`tests/delivery` (local) sends through `/eu/track` and reads the events back from EU test project
+3561632 with the Export API, and checks `/eu/record` and `/eu/flags/` with the EU token.
+Open: confirm PayPanel (project 4054566) data in its EU project after the deploy.
 
 Written 2026-11-30 from customer-artifacts, where the first client
 (PayPanel, an EU project) already sends traffic in this shape.

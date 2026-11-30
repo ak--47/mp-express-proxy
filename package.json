@@ -12,8 +12,9 @@
 		"test:live": "jest --selectProjects live",
 		"test:smoke": "jest --selectProjects smoke",
 		"test:browser": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects browser",
-		"test:all": "npm run test:unit && npm run test:live && npm run test:browser",
-		"deploy": "./scripts/deploy.sh"
+		"test:all": "npm run test:unit && npm run test:live && npm run test:browser && npm run test:delivery",
+		"deploy": "./scripts/deploy.sh",
+		"test:delivery": "jest --selectProjects delivery"
 	},
 	"keywords": [
 		"mixpanel",
@@ -60,6 +61,13 @@
 				"testEnvironment": "node",
 				"testMatch": [
 					"<rootDir>/tests/browser/**/*.test.js"
+				]
+			},
+			{
+				"displayName": "delivery",
+				"testEnvironment": "node",
+				"testMatch": [
+					"<rootDir>/tests/delivery/**/*.test.js"
 				]
 			}
 		]

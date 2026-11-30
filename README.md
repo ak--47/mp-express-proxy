@@ -89,8 +89,9 @@ npm run frontend            # demo page on :3000
 | `npm run test:live` | A local proxy against real Mixpanel and the CDN | yes, needs `MIXPANEL_TOKEN` | yes |
 | `SMOKE_URL=<url> npm run test:smoke` | The live checks against a deployed URL | yes, needs `MIXPANEL_TOKEN` | in deploy |
 | `npm run test:browser` | The real SDK in headless Chrome on the demo page | yes, needs `MIXPANEL_TOKEN` | no (local only) |
+| `npm run test:delivery` | Sends events through the proxy (`/track`, `/us/track`, `/eu/track`), then reads them back with the Export API. Also checks EU replay and flags. Set `DELIVERY_URL` to test a deployed proxy | yes, needs the `.env` values in [.env.example](.env.example) | no (local only) |
 
-The test token belongs to Mixpanel project [3978471](https://mixpanel.com/project/3978471). Test events have `source` = `github-actions` or `local`.
+Test projects: US [3978471](https://mixpanel.com/project/3978471) (`MIXPANEL_TOKEN`), EU [3561632](https://eu.mixpanel.com/project/3561632) (`MIXPANEL_EU_TOKEN`). Test events have `source` = `github-actions` or `local`.
 
 ## Deploy
 

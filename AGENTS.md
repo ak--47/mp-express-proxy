@@ -13,6 +13,7 @@ Merge to `main` deploys to production. [scripts/deploy.sh](scripts/deploy.sh) de
 Before you push:
 - `npm test` is green (unit, no network).
 - `npm run test:live` is green (real Mixpanel; needs `MIXPANEL_TOKEN` in `.env`).
+- For a change to routing or forwarding: `npm run test:delivery` is green. It reads the events back out of the US and EU test projects, the only check that proves data landed.
 - Behavior visible to clients (a route, a status code, a header) is unchanged unless the task asks for the change.
 
 Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gcloud run deploy` or `gcloud builds submit` skips the smoke gate and leaves the `candidate` tag on a stale revision.
