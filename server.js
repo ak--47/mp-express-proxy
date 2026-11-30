@@ -96,20 +96,26 @@ app.all('/decide', (req, res) => res.status(299).send({ error: "the /decide endp
 
 // CATCHING ERRORS (after the routes, so route errors reach it as well as body-parser's)
 app.use((err, req, res, next) => {
-	console.error(err.stack);
-	// 4xx = the client sent something unreadable (bad JSON, too large); not ours to fix.
-	const errStatus = Number(err?.status || err?.statusCode) || 500;
-	if (errStatus >= 500) {
-		// never the body, headers or query string: only route + error
-		slackAlerts.notify({
-			message: `[express] ${String(err?.message || err).split('\n')[0]}`,
-			component: 'express',
-			path: `${req.method} ${req.path}`,
-			status: 500,
-			error: err
-		});
+	// 4xx = the client sent something unreadable (bad JSON, too large, unsupported encoding); not ours to fix.
+	const rawStatus = Number(err?.status || err?.statusCode);
+	const errStatus = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
+	const firstLine = String(err?.message || err).split('\n')[0];
+	if (errStatus < 500) {
+		// a client mistake: a structured WARNING line (plain stderr would read as ERROR on Cloud Run), no stack, no alert.
+		// body-parser's err.type (e.g. encoding.unsupported) never quotes the body; a JSON parse message can.
+		console.warn(JSON.stringify({ severity: 'WARNING', message: `[express] ${errStatus} ${req.method} ${req.path}`, error: err?.type || firstLine }));
+		return res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
 	}
-	res.status(500).send(`Something went wrong!\n\n${err?.message || err}`);
+	console.error(err?.stack || err);
+	// never the body, headers or query string: only route + error
+	slackAlerts.notify({
+		message: `[express] ${firstLine}`,
+		component: 'express',
+		path: `${req.method} ${req.path}`,
+		status: errStatus,
+		error: err
+	});
+	res.status(errStatus).send(`Something went wrong!\n\n${err?.message || err}`);
 });
 
 // START
