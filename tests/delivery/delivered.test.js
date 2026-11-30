@@ -1,21 +1,21 @@
 // Delivery (local only, not in CI): send events through the proxy, then read them back out of
-// Mixpanel with the Export API. This proves that data lands in the right project in the right region.
+// Mixpanel with the Query API (segmentation by $insert_id). This proves that data lands in the right project in the right region.
 //
 //   npm run test:delivery                                   # a local proxy
 //   DELIVERY_URL=https://express-proxy-lmozz6xkha-uc.a.run.app npm run test:delivery   # a deployed proxy
 //
 // Needs in .env: MIXPANEL_TOKEN (US project), MIXPANEL_EU_TOKEN (EU project), and a service account
-// that can read both projects: MP_SERVICE_ACCOUNT, MP_SERVICE_SECRET. Export usually sees an event in 30-60 s.
+// that can read both projects: MP_SERVICE_ACCOUNT, MP_SERVICE_SECRET. The Query API usually sees an event in 10-60 s.
 const { startProxy, trackRecord, formBody } = require('../helpers');
 
 const PROJECTS = {
-	us: { id: process.env.MIXPANEL_PROJECT_ID || '3978471', token: process.env.MIXPANEL_TOKEN, exportHost: 'https://data.mixpanel.com' },
-	eu: { id: process.env.MIXPANEL_EU_PROJECT_ID || '3561632', token: process.env.MIXPANEL_EU_TOKEN, exportHost: 'https://data-eu.mixpanel.com' }
+	us: { id: process.env.MIXPANEL_PROJECT_ID || '3978471', token: process.env.MIXPANEL_TOKEN, queryHost: 'https://mixpanel.com' },
+	eu: { id: process.env.MIXPANEL_EU_PROJECT_ID || '3561632', token: process.env.MIXPANEL_EU_TOKEN, queryHost: 'https://eu.mixpanel.com' }
 };
 const SA = process.env.MP_SERVICE_ACCOUNT;
 const SECRET = process.env.MP_SERVICE_SECRET;
 const EVENT = 'proxy delivery test';
-const POLL_MS = 15000;
+const POLL_MS = 10000;
 const DEADLINE_MS = 180000;
 
 const missing = ['MIXPANEL_TOKEN', 'MIXPANEL_EU_TOKEN', 'MP_SERVICE_ACCOUNT', 'MP_SERVICE_SECRET'].filter(k => !process.env[k]);
@@ -24,56 +24,51 @@ if (missing.length) throw new Error(`delivery tests need these in .env: ${missin
 /** YYYY-MM-DD, offset by days from today (UTC). */
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-// Every event in this run carries this id, so one export call per region finds all of them.
-// The Export API allows 60 queries per hour: poll slowly, one call per region per round.
-const BATCH = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+// The Query API allows 60 queries per hour per project: poll slowly, one call per region per round.
+// (The Export API has the same limit and ran out first in practice, so this suite uses segmentation.)
 const pollers = {};
 
 /**
- * Resolve with the exported event once the event with this $insert_id shows up, or reject after the deadline.
- * The date range is yesterday to today (UTC). Export rejects a to_date after the project's today, and the
- * test projects use US time zones (behind UTC), so an event's project date is never after the UTC date.
- * @returns {Promise<object>}
+ * Resolve once the event with this $insert_id is counted in its project, or reject after the deadline.
+ * $insert_id is unique per sent event, so a count under it proves that exact event landed.
  */
 function waitForEvent(region, insertId) {
 	pollers[region] ??= pollRegion(region);
 	return pollers[region].then(found => {
-		const hit = found.get(insertId);
-		if (!hit) throw new Error(`event ${insertId} did not reach the ${region} project ${PROJECTS[region].id} in ${DEADLINE_MS / 1000}s (last export answer: ${found.last})`);
-		return hit;
+		if (!found.ids.has(insertId)) throw new Error(`event ${insertId} did not reach the ${region} project ${PROJECTS[region].id} in ${DEADLINE_MS / 1000}s (last query answer: ${found.last})`);
 	});
 }
 
-/** Poll one region until every event sent to it is exported, or the deadline passes. */
+/** Poll one region until every event sent to it is counted, or the deadline passes. */
 async function pollRegion(region) {
 	const p = PROJECTS[region];
-	const expected = CASES.filter(c => c[1] === region).length;
+	const wanted = sent.filter(s => s.region === region).map(s => s.insertId);
+	// Today and yesterday (UTC): the test projects use US time zones, behind UTC, and a to_date after
+	// the project's today is rejected.
 	const params = new URLSearchParams({
 		project_id: p.id,
+		event: EVENT,
 		from_date: day(-1),
 		to_date: day(0),
-		event: JSON.stringify([EVENT]),
-		where: `properties["batch"] == "${BATCH}"`
+		unit: 'day',
+		on: 'properties["$insert_id"]',
+		limit: '10000'
 	});
 	const auth = `Basic ${Buffer.from(`${SA}:${SECRET}`).toString('base64')}`;
-	const found = new Map();
-	let last = 'no export answer yet';
+	const ids = new Set();
+	let last = 'no query answer yet';
 	const start = Date.now();
 	while (Date.now() - start < DEADLINE_MS) {
 		await new Promise(r => setTimeout(r, POLL_MS));
-		const res = await fetch(`${p.exportHost}/api/2.0/export?${params}`, { headers: { Authorization: auth } });
+		const res = await fetch(`${p.queryHost}/api/query/segmentation?${params}`, { headers: { Authorization: auth } });
 		const text = await res.text();
 		last = `${res.status} ${text.slice(0, 80)}`;
 		if (res.status === 429) continue; // rate limited: wait for the next round
-		if (!res.ok) throw new Error(`export ${region} failed: ${res.status} ${text.slice(0, 200)}`);
-		for (const line of text.split('\n').filter(Boolean)) {
-			const e = JSON.parse(line);
-			found.set(e.properties.$insert_id, e);
-		}
-		if (found.size >= expected) break;
+		if (!res.ok) throw new Error(`query ${region} failed: ${last}`);
+		for (const id of Object.keys(JSON.parse(text).data.values)) ids.add(id);
+		if (wanted.every(id => ids.has(id))) break;
 	}
-	found.last = last;
-	return found;
+	return { ids, last };
 }
 
 let proxy;
@@ -84,6 +79,9 @@ beforeAll(async () => {
 });
 afterAll(async () => { await proxy?.close(); });
 
+/** What the suite sent: { route, region, encoding, insertId, status, answer } */
+const sent = [];
+
 // [route, region of the project, how the SDK sends it]
 const CASES = [
 	['/track', 'us', 'form'],
@@ -93,15 +91,13 @@ const CASES = [
 ];
 
 describe(`delivery through ${process.env.DELIVERY_URL || 'a local proxy'}`, () => {
-	// Send everything first, then wait for all of it, so the suite takes one export delay, not four.
-	const sent = [];
+	// Send everything first, then wait for all of it, so the suite takes one query delay, not four.
 
 	beforeAll(async () => {
 		for (const [route, region, encoding] of CASES) {
 			const record = trackRecord(PROJECTS[region].token, EVENT);
 			record.properties.route = route;
 			record.properties.encoding = encoding;
-			record.properties.batch = BATCH;
 			const body = encoding === 'json' ? JSON.stringify([record]) : formBody(record);
 			const contentType = { form: 'application/x-www-form-urlencoded', beacon: 'text/plain;charset=UTF-8', json: 'application/json' }[encoding];
 			const res = await fetch(`${baseUrl()}${route}`, { method: 'POST', headers: { 'Content-Type': contentType }, body });
@@ -114,10 +110,7 @@ describe(`delivery through ${process.env.DELIVERY_URL || 'a local proxy'}`, () =
 		const s = sent[i];
 		expect(s.status).toBe(200);
 		expect(s.answer).toEqual({ error: null, status: 1 });
-		const event = await waitForEvent(region, s.insertId);
-		expect(event.event).toBe(EVENT);
-		expect(event.properties.route).toBe(route);
-		expect(event.properties.encoding).toBe(encoding);
+		await waitForEvent(region, s.insertId);
 	}, DEADLINE_MS + 20000);
 });
 
