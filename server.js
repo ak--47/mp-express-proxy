@@ -8,7 +8,7 @@ const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const bodyParser = require('body-parser');
 // @ts-ignore
-const fetch = require('fetch-retry')(global.fetch);
+const fetchRetry = require('fetch-retry');
 const setupCORS = require('./components/corsConfig');
 const { parseSDKData } = require('./components/parser');
 const { version } = require('./package.json');
@@ -44,6 +44,14 @@ const API_HOSTS = {
 	in: 'https://api-in.mixpanel.com'
 };
 /** @typedef {keyof typeof API_HOSTS} Region */
+
+// Upstream retry for /track, /engage, /groups. Retry only when the batch most likely never landed:
+// a network error, an attempt timeout, 429, or a gateway error (502/503/504). A plain 500 or a 4xx is not retried.
+// /track dedupes on $insert_id, so a retry after a timeout that did land does not double count.
+const UPSTREAM_RETRIES = 2; // 3 attempts in all
+const UPSTREAM_RETRY_STATUS = [429, 502, 503, 504];
+const UPSTREAM_ATTEMPT_TIMEOUT_MS = 10_000;
+const UPSTREAM_RETRY_DELAY_MS = 250; // doubles per retry: 250, 500
 const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
 
 /**
@@ -60,6 +68,8 @@ const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
  * @param {string} [opts.runtime] 'prod', 'dev', ...
  * @param {string} [opts.commit] the deployed git commit, reported by /ping
  * @param {Partial<Record<Region, string>>} [opts.apiHosts] override the Mixpanel API hosts (tests point them at a local fake)
+ * @param {number} [opts.upstreamTimeoutMs] per-attempt timeout for /track, /engage, /groups (tests shorten it)
+ * @param {number} [opts.upstreamRetryDelayMs] first retry delay; doubles per retry (tests shorten it)
  */
 function createApp(opts = {}) {
 	const { token: MIXPANEL_TOKEN = '', runtime: RUNTIME = 'unknown' } = opts;
@@ -70,6 +80,15 @@ function createApp(opts = {}) {
 	const logLevel = RUNTIME === 'dev' ? 'debug' : 'error';
 	// the deployed commit (cloudbuild.yaml sets SERVICE_VERSION to the image tag); smoke tests check it
 	const COMMIT = opts.commit || 'local';
+
+	// each attempt gets its own timeout signal; fetch-retry reuses one init object across attempts
+	const attemptTimeoutMs = opts.upstreamTimeoutMs ?? UPSTREAM_ATTEMPT_TIMEOUT_MS;
+	const retryDelayMs = opts.upstreamRetryDelayMs ?? UPSTREAM_RETRY_DELAY_MS;
+	const fetch = fetchRetry((url, init) => global.fetch(url, { ...init, signal: AbortSignal.timeout(attemptTimeoutMs) }), {
+		retries: UPSTREAM_RETRIES,
+		retryDelay: attempt => retryDelayMs * 2 ** attempt,
+		retryOn: (attempt, error, response) => attempt < UPSTREAM_RETRIES && (error !== null || UPSTREAM_RETRY_STATUS.includes(response.status))
+	});
 
 	// MIDDLEWARE (CORS first, so prefixed routes and their preflights get it too)
 	setupCORS(app);
@@ -245,7 +264,14 @@ function createApp(opts = {}) {
 		});
 
 		const { status = 0, statusText = "" } = request;
-		const response = await request.json();
+		const text = await request.text();
+		let response;
+		try {
+			response = JSON.parse(text);
+		} catch {
+			// e.g. a load balancer's HTML error page; name the status, never quote the body
+			throw new Error(`upstream answered ${status} ${statusText} with a non-JSON body`);
+		}
 
 		if (RUNTIME === 'dev') console.log(`got ${status} ${statusText} from ${shortUrl(url)}:\n${pp(response)} ${sep()}`);
 
