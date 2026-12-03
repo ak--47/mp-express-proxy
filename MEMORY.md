@@ -10,6 +10,8 @@ fixed.
 
 ## shipped
 
+- 2026-12-03: upstream retry for /track, /engage, /groups ([server.js](server.js) `UPSTREAM_*`). Cause: 3 × 500 at 17:05 UTC when api.mixpanel.com hung 9 s and sent an HTML page; `fetch-retry` had `retryOn: []` (network errors only) and `.json()` threw on the HTML. Now: 3 attempts, 10 s timeout each, retry on network error, timeout, 429, 502, 503, 504; a non-JSON answer logs the upstream status. Added the `/deploy` skill ([.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md)). Open: `test:delivery` reads back fail with 403 "Service account auth is limited to ingestion-api"; the service account in `.env` lost Query API access.
+
 - 2026-11-30: live in express-proxy-00043-siw (PR #7, first CD deploy). Delivery tests (`npm run test:delivery`, local) read events back from US 3978471 and EU 3561632. The Export API allows 60 queries/hour per project and ran into 429, so the suite verifies with the Query API (segmentation by `$insert_id`), one call per region every 10 s.
 
 - 2026-11-30: CI/CD (`.github/workflows/ci.yml`), live + smoke tests, Node 24, other hosts archived, region routing `/us` `/eu` `/in` ([plans/completed/2026-11-30-region-routing.md](plans/completed/2026-11-30-region-routing.md), EU acceptance still open).

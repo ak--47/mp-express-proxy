@@ -134,6 +134,74 @@ describe('forwarding to /track, /engage, /groups', () => {
 	}, 20000);
 });
 
+describe('upstream retry (/track, /engage, /groups)', () => {
+	const HTML_502 = '\n<html><head><title>502 Server Error</title></head></html>';
+
+	/**
+	 * A fake upstream that answers with the next step in `script`, then the last step forever.
+	 * A step is a status code (with the HTML page for 5xx, JSON otherwise) or 'hang' (never answers).
+	 * @param {(number|'hang')[]} script
+	 */
+	async function startFlaky(script) {
+		let hits = 0;
+		const server = await listen((req, res) => {
+			const step = script[Math.min(hits, script.length - 1)];
+			hits++;
+			req.resume();
+			if (step === 'hang') return;
+			if (step >= 500) { res.writeHead(step, { 'Content-Type': 'text/html' }); return res.end(HTML_502); }
+			res.writeHead(step, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify(step === 200 ? { status: 1, error: null } : { status: 0, error: 'bad request' }));
+		});
+		return { ...server, hits: () => hits };
+	}
+
+	/** @param {(number|'hang')[]} script */
+	async function run(script) {
+		const upstream = await startFlaky(script);
+		const p = await startProxy({ apiHosts: { us: upstream.url }, upstreamRetryDelayMs: 1, upstreamTimeoutMs: 300 });
+		const err = jest.spyOn(console, 'error').mockImplementation(() => { });
+		try {
+			const res = await fetch(`${p.url}/track`, {
+				method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trackRecord('t'))
+			});
+			return { status: res.status, body: await res.text(), hits: upstream.hits(), logged: err.mock.calls.map(c => String(c[0])).join('\n') };
+		} finally {
+			err.mockRestore();
+			await Promise.all([p.close(), upstream.close()]);
+		}
+	}
+
+	test('a 502 HTML page is retried, and the batch lands on a later attempt', async () => {
+		const r = await run([502, 503, 200]);
+		expect(r.status).toBe(200);
+		expect(JSON.parse(r.body)).toEqual({ status: 1, error: null });
+		expect(r.hits).toBe(3);
+	});
+
+	test('a hung attempt times out and is retried', async () => {
+		const r = await run(['hang', 200]);
+		expect(r.status).toBe(200);
+		expect(r.hits).toBe(2);
+	});
+
+	test('after 3 failed attempts: 500, and the log names the upstream status (not a JSON parse error)', async () => {
+		const r = await run([504]);
+		expect(r.status).toBe(500);
+		expect(r.body).toBe('An error occurred calling /track');
+		expect(r.hits).toBe(3);
+		expect(r.logged).toContain('upstream answered 504');
+		expect(r.logged).not.toContain('<html>');
+	});
+
+	test('a 400 JSON answer is not retried and passes through as before', async () => {
+		const r = await run([400]);
+		expect(r.status).toBe(200);
+		expect(JSON.parse(r.body)).toEqual({ status: 0, error: 'bad request' });
+		expect(r.hits).toBe(1);
+	});
+});
+
 describe('region routing (plans/completed/2026-11-30-region-routing.md)', () => {
 	let log;
 	beforeEach(() => { log = jest.spyOn(console, 'log').mockImplementation(() => { }); });
