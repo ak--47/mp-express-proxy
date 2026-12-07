@@ -115,7 +115,7 @@ describe('SlackAlerts behaviour', () => {
 		expect(text).toContain('> TypeError: fetch failed');
 		expect(text).toContain('```\nat async makeRequest (server.js:203:18)\nat async handleMixpanelData (server.js:181:21)\n```');
 		expect(text).not.toContain('node:internal');
-		expect(lines[lines.length - 1]).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|logs>$/);
+		expect(lines.at(-1)).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|logs>$/);
 	});
 
 	test('a process crash names the startup actor and links WHERE to GitHub', async () => {

@@ -9,7 +9,6 @@ export default defineConfig({
 	options: { typeAware: true, typeCheck: true },
 	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
-		'unicorn/prefer-at': 'off',
 		'curly': 'off',
 		'no-console': 'off',
 		'quality/no-array-filter-map': 'off',
