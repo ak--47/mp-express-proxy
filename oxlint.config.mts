@@ -16,7 +16,6 @@ export default defineConfig({
 		'typescript/no-require-imports': 'off',
 		'unicorn/catch-error-name': 'off',
 		'unicorn/consistent-function-scoping': 'off',
-		'unicorn/no-useless-spread': 'off',
 		'unicorn/numeric-separators-style': 'off',
 		'unicorn/prefer-string-raw': 'off',
 		'unicorn/prefer-string-replace-all': 'off',

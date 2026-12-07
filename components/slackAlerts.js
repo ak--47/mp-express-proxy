@@ -239,7 +239,7 @@ class SlackAlerts {
 			/** @type {ReturnType<typeof setTimeout>|undefined} */
 			let timer;
 			const timeout = new Promise(resolve => { timer = setTimeout(resolve, deadline - Date.now()); });
-			await Promise.race([Promise.allSettled([...this.pending]), timeout]);
+			await Promise.race([Promise.allSettled(this.pending), timeout]);
 			clearTimeout(timer);
 		}
 	}
