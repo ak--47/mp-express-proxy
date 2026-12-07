@@ -1,0 +1,10 @@
+{
+	"semi": true,
+	"singleQuote": true,
+	"useTabs": true,
+	"printWidth": 160,
+	"trailingComma": "none",
+	"arrowParens": "avoid",
+	"bracketSpacing": true,
+	"endOfLine": "lf"
+}

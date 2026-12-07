@@ -11,7 +11,8 @@ case "$file" in
 esac
 
 cd "$CLAUDE_PROJECT_DIR"
-if ! out=$(npx --no-install oxlint "$file" 2>&1); then
+# `npx --no --` never downloads; a file that oxlint.config.mts ignores is not an error.
+if ! out=$(npx --no -- oxlint --no-error-on-unmatched-pattern "$file" 2>&1); then
 	printf '%s\n' "$out" >&2
 	exit 2
 fi
