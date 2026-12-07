@@ -48,10 +48,10 @@ const REPO_URL = 'https://github.com/ak--47/mp-express-proxy/blob/main';
  */
 function scrub(v) {
 	return String(v ?? '')
-		.replace(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>')
-		.replace(/, ".*" is not valid JSON/g, ', <input omitted> is not valid JSON')
-		.replace(/(\/[^\s?]*)\?[^\s)\]'"]*/g, '$1?…')
-		.replace(/\b[0-9a-f]{32}\b/gi, '<redacted>');
+		.replaceAll(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>')
+		.replaceAll(/, ".*" is not valid JSON/g, ', <input omitted> is not valid JSON')
+		.replaceAll(/(\/[^\s?]*)\?[^\s)\]'"]*/g, '$1?…')
+		.replaceAll(/\b[0-9a-f]{32}\b/gi, '<redacted>');
 }
 
 /**
@@ -62,7 +62,7 @@ function scrub(v) {
 function redact(err, url) {
 	let msg = err instanceof Error ? err.message : String(err);
 	if (url) msg = msg.split(url).join('<webhook>');
-	return msg.replace(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>');
+	return msg.replaceAll(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>');
 }
 
 /** @param {unknown} err */

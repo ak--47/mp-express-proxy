@@ -44,18 +44,18 @@ const HTTP_TEXT = {
 
 /** Slack mrkdwn escape. @param {unknown} s */
 function esc(s) {
-	return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	return String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 /** One line, trimmed, truncated with …. @param {unknown} v @param {number} max */
 function oneLine(v, max) {
-	const s = String(v ?? '').replace(/\s+/g, ' ').trim();
+	const s = String(v ?? '').replaceAll(/\s+/g, ' ').trim();
 	return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
 /** Inline code span. Backticks inside would end the span, so they become '. @param {string} s */
 function code(s) {
-	return '`' + esc(s.replace(/`/g, "'")) + '`';
+	return '`' + esc(s.replaceAll('`', "'")) + '`';
 }
 
 /** Present parts as code spans joined with ' / ', or '' when none. @param {unknown[]} parts */
@@ -191,7 +191,7 @@ function formatAlert(a) {
 		}
 		for (; i < sl.length; i++) {
 			if (!isFrame(sl[i]) || /\(node:internal|at node:internal|\(internal\//.test(sl[i])) continue;
-			const f = sl[i].trim().replace(/((?:file:\/\/)?\/[^\s():]+)/g, m => relPath(m));
+			const f = sl[i].trim().replaceAll(/((?:file:\/\/)?\/[^\s():]+)/g, m => relPath(m));
 			frames.push(f.length > FRAME_MAX ? f.slice(0, FRAME_MAX - 1) + '…' : f);
 		}
 	}
@@ -199,7 +199,7 @@ function formatAlert(a) {
 	if (msg.length > MSG_MAX_CHARS) msg = msg.slice(0, MSG_MAX_CHARS - 1) + '…';
 	if (!msg) msg = title;
 	const why = msg.split('\n').map(l => `> ${esc(l)}`);
-	if (frames.length) why.push('```', ...frames.slice(0, FRAMES_MAX).map(f => esc(f.replace(/```/g, "'''"))), '```');
+	if (frames.length) why.push('```', ...frames.slice(0, FRAMES_MAX).map(f => esc(f.replaceAll('```', "'''"))), '```');
 
 	const lines = [
 		`:rotating_light: ${env}*${esc(oneLine(a.service, 60))} — ${esc(title)}*`,
@@ -223,7 +223,7 @@ function logsExplorerUrl({ project, service, job, needle, atMs }) {
 		job ? 'resource.type="cloud_run_job"' : 'resource.type="cloud_run_revision"',
 		job ? `resource.labels.job_name="${job}"` : service ? `resource.labels.service_name="${service}"` : '',
 		'severity>=ERROR',
-		needle ? `jsonPayload.message:"${needle.slice(0, 120).replace(/\\/g, String.raw`\\`).replace(/"/g, String.raw`\"`)}"` : ''
+		needle ? `jsonPayload.message:"${needle.slice(0, 120).replaceAll('\\', String.raw`\\`).replaceAll('"', String.raw`\"`)}"` : ''
 	].filter(Boolean).join('\n');
 	const from = new Date(atMs - 3600_000).toISOString();
 	const to = new Date(atMs + 1800_000).toISOString();
