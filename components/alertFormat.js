@@ -167,7 +167,7 @@ function formatAlert(a) {
 	const what = [codeJoin([a.component, a.path]), `${code(label)} ${esc(text)}`].filter(Boolean).join(' · ');
 
 	// WHERE: GitHub link to file:line when the path is repo-relative.
-	const where = a.file ? { file: relPath(String(a.file)), line: a.line != null ? String(a.line) : '' } : whereFromStack(stack);
+	const where = a.file ? { file: relPath(String(a.file)), line: a.line !== null && a.line !== undefined ? String(a.line) : '' } : whereFromStack(stack);
 	let whereText = DASH;
 	if (where) {
 		const label = esc(`${where.file}${where.line ? `:${where.line}` : ''}`);
