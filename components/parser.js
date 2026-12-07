@@ -18,7 +18,7 @@ function parseSDKData(reqBody) {
 				try {
 					data = JSON.parse(trimmed);
 				}
-				catch (e) {
+				catch {
 					throw new Error('unable to parse incoming data (tried JSON)');
 				}
 			}
@@ -28,7 +28,7 @@ function parseSDKData(reqBody) {
 				try {
 					data = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf-8'));
 				}
-				catch (e) {
+				catch {
 					// handling sendBeacon: data=VALUE
 					try {
 						const eqIndex = trimmed.indexOf('=');
@@ -43,7 +43,7 @@ function parseSDKData(reqBody) {
 							data = JSON.parse(Buffer.from(decoded, 'base64').toString('utf-8'));
 						}
 					}
-					catch (e) {
+					catch {
 						throw new Error('unable to parse incoming data (tried base64)');
 					}
 

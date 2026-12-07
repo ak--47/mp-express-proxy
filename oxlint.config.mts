@@ -11,7 +11,6 @@ export default defineConfig({
 	rules: {
 		'curly': 'off',
 		'no-console': 'off',
-		'no-unused-vars': 'off',
 		'preserve-caught-error': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
