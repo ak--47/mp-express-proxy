@@ -20,7 +20,6 @@ export default defineConfig({
 		'unicorn/numeric-separators-style': 'off',
 		'unicorn/prefer-string-raw': 'off',
 		'unicorn/prefer-string-replace-all': 'off',
-		'unicorn/prefer-string-slice': 'off',
 	},
 	overrides: [
 		{

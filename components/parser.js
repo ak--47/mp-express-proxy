@@ -33,7 +33,7 @@ function parseSDKData(reqBody) {
 					try {
 						const eqIndex = trimmed.indexOf('=');
 						if (eqIndex < 0) throw new Error('unable to parse incoming data (no delimiter)');
-						const body = trimmed.substring(eqIndex + 1);
+						const body = trimmed.slice(eqIndex + 1);
 						if (!body) throw new Error('unable to parse incoming data (tried sendBeacon)');
 						const decoded = decodeURIComponent(body);
 
