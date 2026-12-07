@@ -25,6 +25,14 @@ Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gclou
 - **Client errors are 4xx.** A bad request from a client logs a WARNING and posts no alert. 5xx means our bug or an upstream failure, and it alerts #fde.
 - **Public repo.** Secrets live in GitHub Actions secrets (`GCP_SA_KEY`, `MIXPANEL_TOKEN`, `SLACK_ALERT_WEBHOOK_URL`) and Secret Manager (`fde-slack-alert-webhook`). Commit none of them, and none in `plans/` or `MEMORY.md`.
 
+## Linting and types
+
+- Run `npm run lint` and `npm run typecheck` before you call work done. CI runs both.
+- oxlint ([oxlint.config.mts](oxlint.config.mts)) runs type-aware rules and the TypeScript 7 type check (`jsconfig.json`, checkJs). A hook in [.claude/settings.json](.claude/settings.json) lints each JS file you edit.
+- Do not add disable comments, `any`, `@ts-ignore` or `{Object}` to get past an error. Fix the cause or write a real typedef.
+- TS7 reads JSDoc `{object}` as the real `object` type, which has no properties. Describe a shape with `@typedef`.
+- Rules that are off have their reasons in `oxlint.config.mts`.
+
 ## Gotchas
 
 - `http-proxy-middleware` v2 forwards `req.originalUrl`, not the mount-relative path. A passthrough mounted under a prefix needs a `pathRewrite` that strips the prefix (see `ingestionRouter` in [server.js](server.js)).
