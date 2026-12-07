@@ -8,4 +8,3 @@ samconfig.toml
 plans/**/*.json
 plans/**/*.jsonl
 plans/**/*.csv
-.prettierrc
