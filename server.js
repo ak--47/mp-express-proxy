@@ -147,11 +147,13 @@ function createApp(opts = {}) {
 
 		// Express matches mount paths case-insensitively; the contract is lowercase only, so /EU/... skips this router.
 		// Then one INFO line per prefixed request, so a misrouted project shows in the logs (route only: no query, body or headers).
-		if (prefixed) router.use((req, res, next) => {
-			if (req.baseUrl !== `/${region}`) return next('router');
-			console.log(JSON.stringify({ severity: 'INFO', message: `[region] ${region} ${req.method} ${req.path} -> ${upstream}` }));
-			next();
-		});
+		if (prefixed) {
+			router.use((req, res, next) => {
+				if (req.baseUrl !== `/${region}`) return next('router');
+				console.log(JSON.stringify({ severity: 'INFO', message: `[region] ${region} ${req.method} ${req.path} -> ${upstream}` }));
+				next();
+			});
+		}
 
 		// pass-through (streamed, not parsed). hpm forwards req.originalUrl, so strip the /<region> prefix.
 		/** @type {import('http-proxy-middleware').Options} */

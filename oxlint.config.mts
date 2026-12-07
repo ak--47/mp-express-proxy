@@ -7,11 +7,12 @@ export default defineConfig({
 	// archive/ holds code for retired hosts and stays out of every change (AGENTS.md); demo/ is a static page.
 	ignorePatterns: [...cloudflare.ignorePatterns, 'archive/**', 'demo/**'],
 	options: { typeAware: true, typeCheck: true },
-	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
+		// The code base uses one-line `if (x) return y;` throughout; braces are required only when the body spans lines.
+		curly: ['error', 'multi-line'],
 		// Kept off: the 3 chains run over arrays of a few items; filter().map() reads clearer than iterator helpers or a reducer.
 		'quality/no-array-filter-map': 'off',
-		'curly': 'off',
+		// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 		'no-console': 'off',
 		'typescript/no-require-imports': 'off',
 	},
