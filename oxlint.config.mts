@@ -21,7 +21,6 @@ export default defineConfig({
 		'unicorn/numeric-separators-style': 'off',
 		'unicorn/prefer-at': 'off',
 		'unicorn/prefer-node-protocol': 'off',
-		'unicorn/prefer-optional-catch-binding': 'off',
 		'unicorn/prefer-set-has': 'off',
 		'unicorn/prefer-string-raw': 'off',
 		'unicorn/prefer-string-replace-all': 'off',
