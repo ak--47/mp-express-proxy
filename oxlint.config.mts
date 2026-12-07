@@ -12,7 +12,7 @@ export default defineConfig({
 		curly: ['error', 'multi-line'],
 		// Kept off: the 3 chains run over arrays of a few items; filter().map() reads clearer than iterator helpers or a reducer.
 		'quality/no-array-filter-map': 'off',
-		// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
+		// Kept off: the project is CommonJS (no "type": "module"; jest runs CJS). require() is the module system, not a smell.
 		'typescript/no-require-imports': 'off',
 	},
 	overrides: [
