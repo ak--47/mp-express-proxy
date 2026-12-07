@@ -101,6 +101,7 @@ describe('SlackAlerts behaviour', () => {
 		expect(posts.length).toBe(1);
 		expect(posts[0].url).toBe(HOOK);
 		const text = posts[0].text;
+		// oxlint-disable-next-line no-console -- prints one rendered alert so a reviewer can eyeball the Slack format
 		console.log(`sample alert:\n${text}`);
 		const lines = text.split('\n');
 		expect(lines.slice(0, 6)).toEqual([

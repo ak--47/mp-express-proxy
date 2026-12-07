@@ -13,10 +13,14 @@ export default defineConfig({
 		// Kept off: the 3 chains run over arrays of a few items; filter().map() reads clearer than iterator helpers or a reducer.
 		'quality/no-array-filter-map': 'off',
 		// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
-		'no-console': 'off',
 		'typescript/no-require-imports': 'off',
 	},
 	overrides: [
+		{
+			// The proxy logs to stdout/stderr on purpose: Cloud Run turns those lines (often structured JSON) into log entries.
+			files: ['server.js', 'components/**'],
+			rules: { 'no-console': 'off' },
+		},
 		{
 			files: ['tests/**'],
 			env: { jest: true },
