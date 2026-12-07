@@ -132,6 +132,19 @@ describe('forwarding to /track, /engage, /groups', () => {
 			await dead.close();
 		}
 	}, 20000);
+
+	test('a handler error (?ip=1 on a record with no properties) returns 500, not an unhandled rejection', async () => {
+		const err = jest.spyOn(console, 'error').mockImplementation(() => { });
+		try {
+			const res = await fetch(`${proxy.url}/track?ip=1`, {
+				method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'no properties' })
+			});
+			expect(res.status).toBe(500);
+			expect(fake.received).toHaveLength(0);
+		} finally {
+			err.mockRestore();
+		}
+	});
 });
 
 describe('upstream retry (/track, /engage, /groups)', () => {

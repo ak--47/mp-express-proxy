@@ -163,10 +163,10 @@ function createApp(opts = {}) {
 		router.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
 		router.use(bodyParser.text({ type: 'text/plain', limit: '10mb' }));
 
-		// ROUTES
-		router.post('/track', async (req, res) => await handleMixpanelData('track', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/track-event
-		router.post('/engage', async (req, res) => await handleMixpanelData('engage', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/engage
-		router.post('/groups', async (req, res) => await handleMixpanelData('groups', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/groups
+		// ROUTES (Express 4 ignores a handler's promise: hand a rejection to the error handler, not to unhandledRejection)
+		router.post('/track', (req, res, next) => { handleMixpanelData('track', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/track-event
+		router.post('/engage', (req, res, next) => { handleMixpanelData('engage', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/engage
+		router.post('/groups', (req, res, next) => { handleMixpanelData('groups', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/groups
 		router.all('/ping', (req, res) => res.status(200).json({
 			status: "OK", message: "pong", version, commit: COMMIT,
 			...(prefixed ? { region, upstream } : {})
