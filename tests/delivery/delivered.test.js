@@ -59,7 +59,7 @@ async function pollRegion(region) {
 	let last = 'no query answer yet';
 	const start = Date.now();
 	while (Date.now() - start < DEADLINE_MS) {
-		await new Promise(r => setTimeout(r, POLL_MS));
+		await new Promise(r => { setTimeout(r, POLL_MS); });
 		const res = await fetch(`${p.queryHost}/api/query/segmentation?${params}`, { headers: { Authorization: auth } });
 		const text = await res.text();
 		last = `${res.status} ${text.slice(0, 80)}`;

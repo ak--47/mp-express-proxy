@@ -10,7 +10,6 @@ export default defineConfig({
 	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
 		'eqeqeq': 'off',
-		'no-promise-executor-return': 'off',
 		'curly': 'off',
 		'no-console': 'off',
 		'no-unused-vars': 'off',
