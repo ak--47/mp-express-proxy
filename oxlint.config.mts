@@ -9,16 +9,15 @@ export default defineConfig({
 	options: { typeAware: true, typeCheck: true },
 	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
-		'curly': 'off',
 		'eqeqeq': 'off',
-		'no-console': 'off',
 		'no-promise-executor-return': 'off',
+		'curly': 'off',
+		'no-console': 'off',
 		'no-unused-vars': 'off',
 		'preserve-caught-error': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
-		'typescript/no-unnecessary-type-assertion': 'off',
 		'unicorn/catch-error-name': 'off',
 		'unicorn/consistent-function-scoping': 'off',
 		'unicorn/no-useless-spread': 'off',
