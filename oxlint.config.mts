@@ -17,7 +17,6 @@ export default defineConfig({
 		'preserve-caught-error': 'off',
 		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
-		'typescript/no-floating-promises': 'off',
 		'typescript/no-misused-promises': 'off',
 		'typescript/no-require-imports': 'off',
 		'typescript/no-unnecessary-type-assertion': 'off',

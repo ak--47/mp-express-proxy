@@ -224,7 +224,8 @@ class SlackAlerts {
 	/** @param {Promise<void>} p */
 	track(p) {
 		this.pending.add(p);
-		p.finally(() => this.pending.delete(p));
+		// fire-and-forget: flush() awaits the pending set; post() catches its own errors
+		void p.finally(() => this.pending.delete(p));
 	}
 
 	/**

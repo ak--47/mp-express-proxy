@@ -291,12 +291,12 @@ function installCrashAlerts() {
 	const crash = (/** @type {string} */ kind) => (/** @type {any} */ err) => {
 		console.error(err?.stack || err);
 		slackAlerts.notify({ message: `[process] ${kind}: ${String(err?.message || err).split('\n')[0]}`, component: 'process', error: err });
-		slackAlerts.flush().finally(() => process.exit(1));
+		void slackAlerts.flush().finally(() => process.exit(1));
 	};
 	process.on('uncaughtException', crash('uncaughtException'));
 	process.on('unhandledRejection', crash('unhandledRejection'));
 	if (slackAlerts.enabled()) {
-		process.once('SIGTERM', () => { slackAlerts.flush().finally(() => process.exit(0)); });
+		process.once('SIGTERM', () => { void slackAlerts.flush().finally(() => process.exit(0)); });
 	}
 }
 
