@@ -50,7 +50,7 @@ const API_HOSTS = {
 // a network error, an attempt timeout, 429, or a gateway error (502/503/504). A plain 500 or a 4xx is not retried.
 // /track dedupes on $insert_id, so a retry after a timeout that did land does not double count.
 const UPSTREAM_RETRIES = 2; // 3 attempts in all
-const UPSTREAM_RETRY_STATUS = [429, 502, 503, 504];
+const UPSTREAM_RETRY_STATUS = new Set([429, 502, 503, 504]);
 const UPSTREAM_ATTEMPT_TIMEOUT_MS = 10_000;
 const UPSTREAM_RETRY_DELAY_MS = 250; // doubles per retry: 250, 500
 /**
@@ -93,7 +93,7 @@ function createApp(opts = {}) {
 	const fetch = fetchRetry((url, init) => global.fetch(url, { ...init, signal: AbortSignal.timeout(attemptTimeoutMs) }), {
 		retries: UPSTREAM_RETRIES,
 		retryDelay: attempt => retryDelayMs * 2 ** attempt,
-		retryOn: (attempt, error, response) => attempt < UPSTREAM_RETRIES && (error !== null || UPSTREAM_RETRY_STATUS.includes(response.status))
+		retryOn: (attempt, error, response) => attempt < UPSTREAM_RETRIES && (error !== null || UPSTREAM_RETRY_STATUS.has(response.status))
 	});
 
 	// MIDDLEWARE (CORS first, so prefixed routes and their preflights get it too)
