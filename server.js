@@ -303,9 +303,9 @@ function createApp(opts = {}) {
  * SIGTERM (Cloud Run scale-down / deploy) flushes too, only when alerts are on.
  */
 function installCrashAlerts() {
-	const crash = (/** @type {string} */ kind) => (/** @type {any} */ err) => {
-		console.error(err?.stack || err);
-		slackAlerts.notify({ message: `[process] ${kind}: ${String(err?.message || err).split('\n')[0]}`, component: 'process', error: err });
+	const crash = (/** @type {string} */ kind) => (/** @type {unknown} */ err) => {
+		console.error(errorField(err, 'stack') || err);
+		slackAlerts.notify({ message: `[process] ${kind}: ${String(errorField(err, 'message') || err).split('\n')[0]}`, component: 'process', error: err });
 		void slackAlerts.flush().finally(() => process.exit(1));
 	};
 	process.on('uncaughtException', crash('uncaughtException'));
@@ -316,6 +316,16 @@ function installCrashAlerts() {
 }
 
 // helpers
+/**
+ * `err.stack` / `err.message` when the thrown value has one (a rejection reason can be anything).
+ * @param {unknown} err
+ * @param {'stack' | 'message'} key
+ * @returns {unknown}
+ */
+function errorField(err, key) {
+	return typeof err === 'object' && err !== null && key in err ? err[key] : undefined;
+}
+
 function pp(obj) {
 	return JSON.stringify(obj, null, 2);
 }

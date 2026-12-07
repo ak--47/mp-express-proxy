@@ -216,7 +216,7 @@ describe('hpmLogProvider', () => {
 
 	test('ignores other error lines', () => {
 		const { alerts, posts } = harness();
-		const provider = hpmLogProvider(alerts)({ error() {} });
+		const provider = hpmLogProvider(alerts)({ log() {}, error() {} });
 		provider.error('[HPM] something else');
 		expect(posts.length).toBe(0);
 	});

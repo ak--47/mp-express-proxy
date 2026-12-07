@@ -262,11 +262,12 @@ class SlackAlerts {
  * The original line still goes to stderr unchanged; the alert gets the path
  * without its query string and the error code.
  * @param {SlackAlerts} alerts
+ * @returns {NonNullable<import('http-proxy-middleware').Options['logProvider']>}
  */
 function hpmLogProvider(alerts) {
-	return (/** @type {any} */ provider) => ({
+	return provider => ({
 		...provider,
-		error: (/** @type {any[]} */ ...args) => {
+		error: (/** @type {unknown[]} */ ...args) => {
 			provider.error(...args);
 			try {
 				const line = String(args[0] ?? '');
