@@ -131,7 +131,7 @@ describe('forwarding to /track, /engage, /groups', () => {
 			err.mockRestore();
 			await dead.close();
 		}
-	}, 20000);
+	}, 20_000);
 
 	test('a handler error (?ip=1 on a record with no properties) returns 500, not an unhandled rejection', async () => {
 		const err = jest.spyOn(console, 'error').mockImplementation(() => { });

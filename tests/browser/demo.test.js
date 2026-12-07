@@ -13,7 +13,7 @@ const PROXY_PORT = 8080;
 const DEMO_PORT = 3000;
 const PROXY = `http://localhost:${PROXY_PORT}`;
 const DEMO = `http://localhost:${DEMO_PORT}`;
-const TIMEOUT = 60000;
+const TIMEOUT = 60_000;
 
 const servers = [];
 let browser;
@@ -53,13 +53,13 @@ async function openDemo() {
 	await page.waitForFunction(() => {
 		const { mixpanel } = /** @type {Window & { mixpanel?: { __loaded?: boolean } }} */ (window);
 		return mixpanel && mixpanel.__loaded;
-	}, { timeout: 20000 });
+	}, { timeout: 20_000 });
 	return { page, proxyResponses, failed };
 }
 
 /** Wait for a POST to `route` on the proxy and return its parsed JSON body. */
 async function waitForPost(page, route) {
-	const res = await page.waitForResponse(r => r.url().startsWith(`${PROXY}${route}`) && r.request().method() === 'POST', { timeout: 20000 });
+	const res = await page.waitForResponse(r => r.url().startsWith(`${PROXY}${route}`) && r.request().method() === 'POST', { timeout: 20_000 });
 	expect(res.status()).toBe(200);
 	return res.json();
 }

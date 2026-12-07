@@ -225,8 +225,8 @@ function logsExplorerUrl({ project, service, job, needle, atMs }) {
 		'severity>=ERROR',
 		needle ? `jsonPayload.message:"${needle.slice(0, 120).replaceAll('\\', String.raw`\\`).replaceAll('"', String.raw`\"`)}"` : ''
 	].filter(Boolean).join('\n');
-	const from = new Date(atMs - 3600_000).toISOString();
-	const to = new Date(atMs + 1800_000).toISOString();
+	const from = new Date(atMs - 3_600_000).toISOString();
+	const to = new Date(atMs + 1_800_000).toISOString();
 	return 'https://console.cloud.google.com/logs/query' +
 		`;query=${encodeURIComponent(q)}` +
 		`;timeRange=${encodeURIComponent(`${from}/${to}`)}` +

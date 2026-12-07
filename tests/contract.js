@@ -2,7 +2,7 @@
 // smoke suite (a deployed URL), so both check the same behavior.
 const { requireToken, trackRecord, formBody } = require('./helpers');
 
-const TIMEOUT = 30000;
+const TIMEOUT = 30_000;
 
 /**
  * @param {() => string} baseUrl returns the proxy base URL (read lazily, after beforeAll)
@@ -106,7 +106,7 @@ function describeProxyContract(baseUrl) {
 			expect(res.status).toBe(200);
 			expect(res.headers.get('content-type')).toMatch(/javascript/);
 			const text = await res.text();
-			expect(text.length).toBeGreaterThan(10000);
+			expect(text.length).toBeGreaterThan(10_000);
 			expect(text).toMatch(/mixpanel/i);
 		}, TIMEOUT);
 
