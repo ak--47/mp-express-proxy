@@ -21,7 +21,9 @@ function listen(handler) {
 		const server = http.createServer(handler);
 		server.on('error', reject);
 		server.listen(0, '127.0.0.1', () => {
-			const { port } = /** @type {import('net').AddressInfo} */ (server.address());
+			const address = server.address();
+			if (typeof address !== 'object' || address === null) return reject(new Error(`expected a TCP address, got ${address}`));
+			const { port } = address;
 			resolve({
 				url: `http://127.0.0.1:${port}`,
 				close: () => /** @type {Promise<void>} */ (new Promise(res => { server.closeAllConnections(); server.close(() => res()); }))

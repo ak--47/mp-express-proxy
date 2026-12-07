@@ -177,8 +177,8 @@ class SlackAlerts {
 		const err = info.error;
 		const errMessage = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
 		const stack = err instanceof Error && typeof err.stack === 'string' ? scrub(err.stack) : undefined;
-		const cause = err instanceof Error && err.cause ? /** @type {any} */ (err.cause) : null;
-		const causeText = cause ? `cause: ${cause.code || cause.message || String(cause)}` : '';
+		const cause = err instanceof Error && err.cause ? err.cause : null;
+		const causeText = cause ? `cause: ${causeLabel(cause)}` : '';
 		// The stack's first line repeats the message; only add the message when there is no stack.
 		const detail = [stack ? '' : errMessage, info.detail, causeText].filter(Boolean).map(scrub).join('\n');
 		return formatAlert({
@@ -282,6 +282,18 @@ function hpmLogProvider(alerts) {
 			} catch { /* never throw from a logger */ }
 		}
 	});
+}
+
+/**
+ * An error cause's code, else its message, else the cause itself as text.
+ * @param {unknown} cause
+ */
+function causeLabel(cause) {
+	if ((typeof cause === 'object' && cause !== null) || typeof cause === 'function') {
+		if ('code' in cause && cause.code) return String(cause.code);
+		if ('message' in cause && cause.message) return String(cause.message);
+	}
+	return String(cause);
 }
 
 const slackAlerts = new SlackAlerts();

@@ -33,6 +33,7 @@ const FRAMES_MAX = 8;
 const FRAME_MAX = 200;
 
 /** Short reason phrases for HTTP status codes. */
+/** @type {Record<number, string>} */
 const HTTP_TEXT = {
 	400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found',
 	405: 'Method Not Allowed', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone',
@@ -162,7 +163,7 @@ function formatAlert(a) {
 	const httpCode = /^\d{3}$/.test(st) && +st >= 100 && +st <= 599 ? +st : 0;
 	const label = st || errorName(detail || stack || title);
 	const text = oneLine(a.statusText, 80) ||
-		(httpCode ? HTTP_TEXT[/** @type {keyof typeof HTTP_TEXT} */ (httpCode)] || (httpCode >= 500 ? 'Server Error' : 'Client Error') : 'job failed');
+		(httpCode ? HTTP_TEXT[httpCode] || (httpCode >= 500 ? 'Server Error' : 'Client Error') : 'job failed');
 	const what = [codeJoin([a.component, a.path]), `${code(label)} ${esc(text)}`].filter(Boolean).join(' · ');
 
 	// WHERE: GitHub link to file:line when the path is repo-relative.

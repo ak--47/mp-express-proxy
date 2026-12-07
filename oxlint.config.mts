@@ -19,7 +19,6 @@ export default defineConfig({
 		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
 		'typescript/no-unnecessary-type-assertion': 'off',
-		'typescript/no-unsafe-type-assertion': 'off',
 		'unicorn/catch-error-name': 'off',
 		'unicorn/consistent-function-scoping': 'off',
 		'unicorn/no-useless-spread': 'off',

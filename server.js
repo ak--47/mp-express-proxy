@@ -8,6 +8,7 @@ const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const bodyParser = require('body-parser');
 // fetch-retry's index.d.ts declares `export default`, but index.js sets `module.exports = fn`: require() returns the function itself.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own types are wrong for require(); this names the real runtime shape
 const fetchRetry = /** @type {typeof import('fetch-retry').default} */ (/** @type {unknown} */ (require('fetch-retry')));
 const setupCORS = require('./components/corsConfig');
 const { parseSDKData } = require('./components/parser');
@@ -52,7 +53,12 @@ const UPSTREAM_RETRIES = 2; // 3 attempts in all
 const UPSTREAM_RETRY_STATUS = [429, 502, 503, 504];
 const UPSTREAM_ATTEMPT_TIMEOUT_MS = 10_000;
 const UPSTREAM_RETRY_DELAY_MS = 250; // doubles per retry: 250, 500
-const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
+/**
+ * @param {string} name
+ * @returns {name is Region}
+ */
+const isRegion = name => Object.hasOwn(API_HOSTS, name);
+const REGIONS = Object.keys(API_HOSTS).filter(isRegion);
 
 /**
  * Build the proxy app. No side effects: it does not listen and installs no process handlers.
@@ -74,8 +80,8 @@ const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
 function createApp(opts = {}) {
 	const { token: MIXPANEL_TOKEN = '', runtime: RUNTIME = 'unknown' } = opts;
 	const hosts = { ...API_HOSTS, ...opts.apiHosts };
-	const requested = /** @type {Region} */ (String(opts.region || 'US').toLowerCase());
-	const DEFAULT_REGION = REGIONS.includes(requested) ? requested : 'us';
+	const requested = String(opts.region || 'US').toLowerCase();
+	const DEFAULT_REGION = isRegion(requested) ? requested : 'us';
 	const app = express();
 	const logLevel = RUNTIME === 'dev' ? 'debug' : 'error';
 	// the deployed commit (cloudbuild.yaml sets SERVICE_VERSION to the image tag); smoke tests check it
