@@ -7,8 +7,8 @@ require('dotenv').config();
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const bodyParser = require('body-parser');
-// @ts-ignore
-const fetchRetry = require('fetch-retry');
+// fetch-retry's index.d.ts declares `export default`, but index.js sets `module.exports = fn`: require() returns the function itself.
+const fetchRetry = /** @type {typeof import('fetch-retry').default} */ (/** @type {unknown} */ (require('fetch-retry')));
 const setupCORS = require('./components/corsConfig');
 const { parseSDKData } = require('./components/parser');
 const { version } = require('./package.json');

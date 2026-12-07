@@ -285,9 +285,4 @@ function hpmLogProvider(alerts) {
 
 const slackAlerts = new SlackAlerts();
 
-module.exports = slackAlerts;
-module.exports.SlackAlerts = SlackAlerts;
-module.exports.hpmLogProvider = hpmLogProvider;
-module.exports.scrub = scrub;
-module.exports.DEDUPE_WINDOW_MS = DEDUPE_WINDOW_MS;
-module.exports.CAP_PER_HOUR = CAP_PER_HOUR;
+module.exports = Object.assign(slackAlerts, { SlackAlerts, hpmLogProvider, scrub, DEDUPE_WINDOW_MS, CAP_PER_HOUR });

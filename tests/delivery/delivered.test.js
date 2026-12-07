@@ -106,7 +106,7 @@ describe(`delivery through ${process.env.DELIVERY_URL || 'a local proxy'}`, () =
 		}
 	}, 60000);
 
-	test.each(CASES.map((c, i) => [...c, i]))('%s (%s project, %s) lands in Mixpanel', async (route, region, encoding, i) => {
+	test.each(CASES.map((c, i) => /** @type {[string, string, string, number]} */ ([...c, i])))('%s (%s project, %s) lands in Mixpanel', async (route, region, encoding, i) => {
 		const s = sent[i];
 		expect(s.status).toBe(200);
 		expect(s.answer).toEqual({ error: null, status: 1 });

@@ -24,7 +24,7 @@ function listen(handler) {
 			const { port } = /** @type {import('net').AddressInfo} */ (server.address());
 			resolve({
 				url: `http://127.0.0.1:${port}`,
-				close: () => new Promise(res => { server.closeAllConnections(); server.close(() => res()); })
+				close: () => /** @type {Promise<void>} */ (new Promise(res => { server.closeAllConnections(); server.close(() => res()); }))
 			});
 		});
 	});

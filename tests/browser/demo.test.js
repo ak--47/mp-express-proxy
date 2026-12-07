@@ -50,7 +50,10 @@ async function openDemo() {
 	});
 	page.on('requestfailed', req => failed.push(`${req.method()} ${req.url()}: ${req.failure()?.errorText}`));
 	await page.goto(DEMO, { waitUntil: 'networkidle0' });
-	await page.waitForFunction(() => window.mixpanel && window.mixpanel.__loaded, { timeout: 20000 });
+	await page.waitForFunction(() => {
+		const { mixpanel } = /** @type {Window & { mixpanel?: { __loaded?: boolean } }} */ (window);
+		return mixpanel && mixpanel.__loaded;
+	}, { timeout: 20000 });
 	return { page, proxyResponses, failed };
 }
 

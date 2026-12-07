@@ -14,7 +14,8 @@
 		"test:browser": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects browser",
 		"test:all": "npm run test:unit && npm run test:live && npm run test:browser && npm run test:delivery",
 		"deploy": "./scripts/deploy.sh",
-		"test:delivery": "jest --selectProjects delivery"
+		"test:delivery": "jest --selectProjects delivery",
+		"typecheck": "tsc -p jsconfig.json"
 	},
 	"keywords": [
 		"mixpanel",
@@ -73,8 +74,13 @@
 		]
 	},
 	"devDependencies": {
+		"@types/body-parser": "^2.2.0",
+		"@types/express": "^4.17.25",
+		"@types/jest": "^29.5.14",
+		"@types/node": "^24.19.4",
 		"jest": "^29.7.0",
-		"puppeteer": "^25.19.0"
+		"puppeteer": "^25.19.0",
+		"typescript": "^7.0.2"
 	},
 	"engines": {
 		"node": ">=24"
