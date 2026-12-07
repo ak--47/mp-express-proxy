@@ -223,7 +223,7 @@ function logsExplorerUrl({ project, service, job, needle, atMs }) {
 		job ? 'resource.type="cloud_run_job"' : 'resource.type="cloud_run_revision"',
 		job ? `resource.labels.job_name="${job}"` : service ? `resource.labels.service_name="${service}"` : '',
 		'severity>=ERROR',
-		needle ? `jsonPayload.message:"${needle.slice(0, 120).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : ''
+		needle ? `jsonPayload.message:"${needle.slice(0, 120).replace(/\\/g, String.raw`\\`).replace(/"/g, String.raw`\"`)}"` : ''
 	].filter(Boolean).join('\n');
 	const from = new Date(atMs - 3600_000).toISOString();
 	const to = new Date(atMs + 1800_000).toISOString();
