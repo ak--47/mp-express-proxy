@@ -26,7 +26,7 @@ function parseSDKData(reqBody) {
 			// handling multipart form data / base64
 			else {
 				try {
-					data = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf-8'));
+					data = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf8'));
 				}
 				catch {
 					// handling sendBeacon: data=VALUE
@@ -40,7 +40,7 @@ function parseSDKData(reqBody) {
 						try {
 							data = JSON.parse(decoded);
 						} catch {
-							data = JSON.parse(Buffer.from(decoded, 'base64').toString('utf-8'));
+							data = JSON.parse(Buffer.from(decoded, 'base64').toString('utf8'));
 						}
 					}
 					catch {

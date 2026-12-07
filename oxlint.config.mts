@@ -9,6 +9,7 @@ export default defineConfig({
 	options: { typeAware: true, typeCheck: true },
 	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
+		'unicorn/prefer-at': 'off',
 		'curly': 'off',
 		'no-console': 'off',
 		'quality/no-array-filter-map': 'off',
@@ -18,11 +19,9 @@ export default defineConfig({
 		'unicorn/consistent-function-scoping': 'off',
 		'unicorn/no-useless-spread': 'off',
 		'unicorn/numeric-separators-style': 'off',
-		'unicorn/prefer-at': 'off',
 		'unicorn/prefer-string-raw': 'off',
 		'unicorn/prefer-string-replace-all': 'off',
 		'unicorn/prefer-string-slice': 'off',
-		'unicorn/text-encoding-identifier-case': 'off',
 	},
 	overrides: [
 		{
