@@ -154,13 +154,15 @@ function createApp(opts = {}) {
 		});
 
 		// pass-through (streamed, not parsed). hpm forwards req.originalUrl, so strip the /<region> prefix.
-		const passthrough = createProxyMiddleware({
+		/** @type {import('http-proxy-middleware').Options} */
+		const passthroughOptions = {
 			target: baseUrl,
 			changeOrigin: true,
-			...(prefixed ? { pathRewrite: { [`^/${region}/`]: '/' } } : {}),
 			logLevel,
 			logProvider: proxyLogProvider
-		});
+		};
+		if (prefixed) passthroughOptions.pathRewrite = { [`^/${region}/`]: '/' };
+		const passthrough = createProxyMiddleware(passthroughOptions);
 		router.use('/record', passthrough);
 		router.use('/flags', passthrough);
 
@@ -173,10 +175,15 @@ function createApp(opts = {}) {
 		router.post('/track', (req, res, next) => { handleMixpanelData('track', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/track-event
 		router.post('/engage', (req, res, next) => { handleMixpanelData('engage', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/engage
 		router.post('/groups', (req, res, next) => { handleMixpanelData('groups', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/groups
-		router.all('/ping', (req, res) => res.status(200).json({
-			status: "OK", message: "pong", version, commit: COMMIT,
-			...(prefixed ? { region, upstream } : {})
-		}));
+		router.all('/ping', (req, res) => {
+			/** @type {{ status: string, message: string, version: string, commit: string, region?: Region, upstream?: string }} */
+			const body = { status: "OK", message: "pong", version, commit: COMMIT };
+			if (prefixed) {
+				body.region = region;
+				body.upstream = upstream;
+			}
+			res.status(200).json(body);
+		});
 		return router;
 	}
 

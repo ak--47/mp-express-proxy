@@ -13,7 +13,6 @@ export default defineConfig({
 		'quality/no-array-filter-map': 'off',
 		'curly': 'off',
 		'no-console': 'off',
-		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
 	},
 	overrides: [
