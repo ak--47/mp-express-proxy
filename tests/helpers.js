@@ -1,6 +1,6 @@
 // Shared test helpers. No globals, no child processes: each suite starts its own server on a free port.
 require('dotenv').config();
-const http = require('http');
+const http = require('node:http');
 const { createApp } = require('../server');
 
 /**
@@ -21,10 +21,12 @@ function listen(handler) {
 		const server = http.createServer(handler);
 		server.on('error', reject);
 		server.listen(0, '127.0.0.1', () => {
-			const { port } = /** @type {import('net').AddressInfo} */ (server.address());
+			const address = server.address();
+			if (typeof address !== 'object' || address === null) return reject(new Error(`expected a TCP address, got ${address}`));
+			const { port } = address;
 			resolve({
 				url: `http://127.0.0.1:${port}`,
-				close: () => new Promise(res => { server.closeAllConnections(); server.close(() => res()); })
+				close: () => new Promise(res => { server.closeAllConnections(); server.close(() => res(undefined)); })
 			});
 		});
 	});

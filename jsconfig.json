@@ -1,0 +1,16 @@
+{
+	"compilerOptions": {
+		"target": "es2024",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"allowJs": true,
+		"checkJs": true,
+		"strict": false,
+		"noEmit": true,
+		"resolveJsonModule": true,
+		"types": ["node", "jest"],
+		"maxNodeModuleJsDepth": 0
+	},
+	"include": ["server.js", "components/**/*.js", "tests/**/*.js"],
+	"exclude": ["node_modules", "archive"]
+}

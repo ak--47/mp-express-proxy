@@ -30,7 +30,7 @@ const { formatAlert, logsExplorerUrl, etTime } = require('./alertFormat');
 const DEDUPE_WINDOW_MS = 30 * 60_000;
 const CAP_PER_HOUR = 20;
 const HOUR_MS = 60 * 60_000;
-const POST_TIMEOUT_MS = 5_000;
+const POST_TIMEOUT_MS = 5000;
 const MAX_KEYS = 500;
 const SERVICE_NAME = 'Express Proxy';
 const GCP_PROJECT = 'mixpanel-gtm-training';
@@ -48,10 +48,10 @@ const REPO_URL = 'https://github.com/ak--47/mp-express-proxy/blob/main';
  */
 function scrub(v) {
 	return String(v ?? '')
-		.replace(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>')
-		.replace(/, ".*" is not valid JSON/g, ', <input omitted> is not valid JSON')
-		.replace(/(\/[^\s?]*)\?[^\s)\]'"]*/g, '$1?…')
-		.replace(/\b[0-9a-f]{32}\b/gi, '<redacted>');
+		.replaceAll(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>')
+		.replaceAll(/, ".*" is not valid JSON/g, ', <input omitted> is not valid JSON')
+		.replaceAll(/(\/[^\s?]*)\?[^\s)\]'"]*/g, '$1?…')
+		.replaceAll(/\b[0-9a-f]{32}\b/gi, '<redacted>');
 }
 
 /**
@@ -62,7 +62,7 @@ function scrub(v) {
 function redact(err, url) {
 	let msg = err instanceof Error ? err.message : String(err);
 	if (url) msg = msg.split(url).join('<webhook>');
-	return msg.replace(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>');
+	return msg.replaceAll(/https?:\/\/hooks\.slack\.com\/\S*/g, '<webhook>');
 }
 
 /** @param {unknown} err */
@@ -80,9 +80,11 @@ function warn(message, err, url) {
  * @property {string} [detail]     extra WHY text
  */
 
+/** @typedef {(url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status'>>} PostFetch the slice of fetch() that post() uses */
+
 class SlackAlerts {
 	/**
-	 * @param {{fetchImpl?: typeof fetch, now?: () => number, env?: NodeJS.ProcessEnv, defer?: (fn: () => void) => void}} [deps]
+	 * @param {{fetchImpl?: PostFetch, now?: () => number, env?: NodeJS.ProcessEnv, defer?: (fn: () => void) => void}} [deps]
 	 */
 	constructor({ fetchImpl, now, env, defer } = {}) {
 		this.fetchImpl = fetchImpl || ((url, init) => fetch(url, init));
@@ -123,12 +125,12 @@ class SlackAlerts {
 			this.track(new Promise(resolve => {
 				this.defer(() => {
 					try { this.record(info, atMs); }
-					catch (err) { warn('[slack-alerts] notify failed', err, this.url()); }
+					catch (error) { warn('[slack-alerts] notify failed', error, this.url()); }
 					resolve();
 				});
 			}));
-		} catch (err) {
-			warn('[slack-alerts] notify failed', err, this.url());
+		} catch (error) {
+			warn('[slack-alerts] notify failed', error, this.url());
 		}
 	}
 
@@ -177,8 +179,8 @@ class SlackAlerts {
 		const err = info.error;
 		const errMessage = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
 		const stack = err instanceof Error && typeof err.stack === 'string' ? scrub(err.stack) : undefined;
-		const cause = err instanceof Error && err.cause ? /** @type {any} */ (err.cause) : null;
-		const causeText = cause ? `cause: ${cause.code || cause.message || String(cause)}` : '';
+		const cause = err instanceof Error && err.cause ? err.cause : null;
+		const causeText = cause ? `cause: ${causeLabel(cause)}` : '';
 		// The stack's first line repeats the message; only add the message when there is no stack.
 		const detail = [stack ? '' : errMessage, info.detail, causeText].filter(Boolean).map(scrub).join('\n');
 		return formatAlert({
@@ -216,15 +218,16 @@ class SlackAlerts {
 				signal: AbortSignal.timeout(POST_TIMEOUT_MS)
 			});
 			if (!res.ok) console.warn(JSON.stringify({ severity: 'WARNING', message: '[slack-alerts] post failed', status: res.status }));
-		} catch (err) {
-			warn('[slack-alerts] post failed', err, this.url());
+		} catch (error) {
+			warn('[slack-alerts] post failed', error, this.url());
 		}
 	}
 
 	/** @param {Promise<void>} p */
 	track(p) {
 		this.pending.add(p);
-		p.finally(() => this.pending.delete(p));
+		// fire-and-forget: flush() awaits the pending set; post() catches its own errors
+		void p.finally(() => this.pending.delete(p));
 	}
 
 	/**
@@ -238,7 +241,7 @@ class SlackAlerts {
 			/** @type {ReturnType<typeof setTimeout>|undefined} */
 			let timer;
 			const timeout = new Promise(resolve => { timer = setTimeout(resolve, deadline - Date.now()); });
-			await Promise.race([Promise.allSettled([...this.pending]), timeout]);
+			await Promise.race([Promise.allSettled(this.pending), timeout]);
 			clearTimeout(timer);
 		}
 	}
@@ -259,11 +262,12 @@ class SlackAlerts {
  * The original line still goes to stderr unchanged; the alert gets the path
  * without its query string and the error code.
  * @param {SlackAlerts} alerts
+ * @returns {NonNullable<import('http-proxy-middleware').Options['logProvider']>}
  */
 function hpmLogProvider(alerts) {
-	return (/** @type {any} */ provider) => ({
+	return provider => ({
 		...provider,
-		error: (/** @type {any[]} */ ...args) => {
+		error: (/** @type {unknown[]} */ ...args) => {
 			provider.error(...args);
 			try {
 				const line = String(args[0] ?? '');
@@ -283,11 +287,18 @@ function hpmLogProvider(alerts) {
 	});
 }
 
+/**
+ * An error cause's code, else its message, else the cause itself as text.
+ * @param {unknown} cause
+ */
+function causeLabel(cause) {
+	if ((typeof cause === 'object' && cause !== null) || typeof cause === 'function') {
+		if ('code' in cause && cause.code) return String(cause.code);
+		if ('message' in cause && cause.message) return String(cause.message);
+	}
+	return String(cause);
+}
+
 const slackAlerts = new SlackAlerts();
 
-module.exports = slackAlerts;
-module.exports.SlackAlerts = SlackAlerts;
-module.exports.hpmLogProvider = hpmLogProvider;
-module.exports.scrub = scrub;
-module.exports.DEDUPE_WINDOW_MS = DEDUPE_WINDOW_MS;
-module.exports.CAP_PER_HOUR = CAP_PER_HOUR;
+module.exports = Object.assign(slackAlerts, { SlackAlerts, hpmLogProvider, scrub, DEDUPE_WINDOW_MS, CAP_PER_HOUR });

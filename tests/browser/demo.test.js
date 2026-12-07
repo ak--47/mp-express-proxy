@@ -2,8 +2,8 @@
 // proxy, on demo/index.html. The demo calls mixpanel.init(""), so the proxy runs in
 // forced-token mode with MIXPANEL_TOKEN. Needs Chrome for Puppeteer (npx puppeteer browsers install chrome).
 // Puppeteer is ESM-only, so this suite loads it with import() (npm run test:browser sets --experimental-vm-modules).
-const path = require('path');
-const http = require('http');
+const path = require('node:path');
+const http = require('node:http');
 const express = require('express');
 const { createApp } = require('../../server');
 const { requireToken } = require('../helpers');
@@ -13,7 +13,7 @@ const PROXY_PORT = 8080;
 const DEMO_PORT = 3000;
 const PROXY = `http://localhost:${PROXY_PORT}`;
 const DEMO = `http://localhost:${DEMO_PORT}`;
-const TIMEOUT = 60000;
+const TIMEOUT = 60_000;
 
 const servers = [];
 let browser;
@@ -50,13 +50,16 @@ async function openDemo() {
 	});
 	page.on('requestfailed', req => failed.push(`${req.method()} ${req.url()}: ${req.failure()?.errorText}`));
 	await page.goto(DEMO, { waitUntil: 'networkidle0' });
-	await page.waitForFunction(() => window.mixpanel && window.mixpanel.__loaded, { timeout: 20000 });
+	await page.waitForFunction(() => {
+		const { mixpanel } = /** @type {Window & { mixpanel?: { __loaded?: boolean } }} */ (window);
+		return mixpanel && mixpanel.__loaded;
+	}, { timeout: 20_000 });
 	return { page, proxyResponses, failed };
 }
 
 /** Wait for a POST to `route` on the proxy and return its parsed JSON body. */
 async function waitForPost(page, route) {
-	const res = await page.waitForResponse(r => r.url().startsWith(`${PROXY}${route}`) && r.request().method() === 'POST', { timeout: 20000 });
+	const res = await page.waitForResponse(r => r.url().startsWith(`${PROXY}${route}`) && r.request().method() === 'POST', { timeout: 20_000 });
 	expect(res.status()).toBe(200);
 	return res.json();
 }

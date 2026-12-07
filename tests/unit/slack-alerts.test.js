@@ -1,5 +1,4 @@
 /* cSpell:disable */
-//@ts-nocheck
 const { formatAlert, logsExplorerUrl } = require('../../components/alertFormat');
 const { SlackAlerts, hpmLogProvider, scrub, CAP_PER_HOUR, DEDUPE_WINDOW_MS } = require('../../components/slackAlerts');
 
@@ -7,7 +6,10 @@ const AT = Date.parse('2026-11-27T04:15:00Z'); // 11:15 PM ET
 const HOOK = 'https://hooks.slack.com/services/T000/B000/secretsecret';
 const PROD_ENV = { RUNTIME: 'prod', K_SERVICE: 'express-proxy', SLACK_ALERT_WEBHOOK_URL: HOOK };
 
-/** A SlackAlerts with a recording fetch, a settable clock, and inline defer. */
+/**
+ * A SlackAlerts with a recording fetch, a settable clock, and inline defer.
+ * @param {{ env?: NodeJS.ProcessEnv, fetchImpl?: import('../../components/slackAlerts').PostFetch }} [opts]
+ */
 function harness({ env = PROD_ENV, fetchImpl } = {}) {
 	const posts = [];
 	let now = AT;
@@ -15,7 +17,7 @@ function harness({ env = PROD_ENV, fetchImpl } = {}) {
 		env,
 		now: () => now,
 		defer: fn => fn(),
-		fetchImpl: fetchImpl || (async (url, init) => { posts.push({ url, text: JSON.parse(init.body).text }); return { ok: true, status: 200 }; })
+		fetchImpl: fetchImpl || (async (url, init) => { posts.push({ url, text: JSON.parse(String(init.body)).text }); return { ok: true, status: 200 }; })
 	});
 	return { alerts, posts, advance: ms => { now += ms; } };
 }
@@ -101,6 +103,7 @@ describe('SlackAlerts behaviour', () => {
 		expect(posts.length).toBe(1);
 		expect(posts[0].url).toBe(HOOK);
 		const text = posts[0].text;
+		// oxlint-disable-next-line no-console -- prints one rendered alert so a reviewer can eyeball the Slack format
 		console.log(`sample alert:\n${text}`);
 		const lines = text.split('\n');
 		expect(lines.slice(0, 6)).toEqual([
@@ -115,7 +118,7 @@ describe('SlackAlerts behaviour', () => {
 		expect(text).toContain('> TypeError: fetch failed');
 		expect(text).toContain('```\nat async makeRequest (server.js:203:18)\nat async handleMixpanelData (server.js:181:21)\n```');
 		expect(text).not.toContain('node:internal');
-		expect(lines[lines.length - 1]).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|logs>$/);
+		expect(lines.at(-1)).toMatch(/^<https:\/\/console\.cloud\.google\.com\/logs\/query;.*service_name%3D%22express-proxy%22.*\?project=mixpanel-gtm-training\|logs>$/);
 	});
 
 	test('a process crash names the startup actor and links WHERE to GitHub', async () => {
@@ -213,7 +216,7 @@ describe('hpmLogProvider', () => {
 
 	test('ignores other error lines', () => {
 		const { alerts, posts } = harness();
-		const provider = hpmLogProvider(alerts)({ error() {} });
+		const provider = hpmLogProvider(alerts)({ log() {}, error() {} });
 		provider.error('[HPM] something else');
 		expect(posts.length).toBe(0);
 	});

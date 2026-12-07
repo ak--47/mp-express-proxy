@@ -15,14 +15,14 @@ const PROJECTS = {
 const SA = process.env.MP_SERVICE_ACCOUNT;
 const SECRET = process.env.MP_SERVICE_SECRET;
 const EVENT = 'proxy delivery test';
-const POLL_MS = 10000;
-const DEADLINE_MS = 180000;
+const POLL_MS = 10_000;
+const DEADLINE_MS = 180_000;
 
 const missing = ['MIXPANEL_TOKEN', 'MIXPANEL_EU_TOKEN', 'MP_SERVICE_ACCOUNT', 'MP_SERVICE_SECRET'].filter(k => !process.env[k]);
 if (missing.length) throw new Error(`delivery tests need these in .env: ${missing.join(', ')}`);
 
 /** YYYY-MM-DD, offset by days from today (UTC). */
-const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 // The Query API allows 60 queries per hour per project: poll slowly, one call per region per round.
 // (The Export API has the same limit and ran out first in practice, so this suite uses segmentation.)
@@ -59,7 +59,7 @@ async function pollRegion(region) {
 	let last = 'no query answer yet';
 	const start = Date.now();
 	while (Date.now() - start < DEADLINE_MS) {
-		await new Promise(r => setTimeout(r, POLL_MS));
+		await new Promise(r => { setTimeout(r, POLL_MS); });
 		const res = await fetch(`${p.queryHost}/api/query/segmentation?${params}`, { headers: { Authorization: auth } });
 		const text = await res.text();
 		last = `${res.status} ${text.slice(0, 80)}`;
@@ -104,14 +104,18 @@ describe(`delivery through ${process.env.DELIVERY_URL || 'a local proxy'}`, () =
 			const answer = await res.json();
 			sent.push({ route, region, encoding, insertId: record.properties.$insert_id, status: res.status, answer });
 		}
-	}, 60000);
+	}, 60_000);
 
-	test.each(CASES.map((c, i) => [...c, i]))('%s (%s project, %s) lands in Mixpanel', async (route, region, encoding, i) => {
+	test.each(CASES.map((c, i) => {
+		/** @type {[string, string, string, number]} */
+		const row = [c[0], c[1], c[2], i];
+		return row;
+	}))('%s (%s project, %s) lands in Mixpanel', async (route, region, encoding, i) => {
 		const s = sent[i];
 		expect(s.status).toBe(200);
 		expect(s.answer).toEqual({ error: null, status: 1 });
 		await waitForEvent(region, s.insertId);
-	}, DEADLINE_MS + 20000);
+	}, DEADLINE_MS + 20_000);
 });
 
 describe('EU project: replay and flags reach api-eu', () => {
@@ -122,7 +126,7 @@ describe('EU project: replay and flags reach api-eu', () => {
 		const context = encodeURIComponent(JSON.stringify({ distinct_id: 'proxy-test-user' }));
 		const res = await fetch(`${baseUrl()}${prefix}/flags/?context=${context}`, { headers: { Authorization: eu() } });
 		expect(res.status).toBe(status);
-	}, 30000);
+	}, 30_000);
 
 	test('POST /eu/record with the EU token -> 200 from api-eu', async () => {
 		const now = Date.now();
@@ -138,5 +142,5 @@ describe('EU project: replay and flags reach api-eu', () => {
 		});
 		expect(res.status).toBe(200);
 		expect(JSON.parse(await res.text())).toEqual({ code: 200, status: 'OK' });
-	}, 30000);
+	}, 30_000);
 });

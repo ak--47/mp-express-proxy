@@ -18,7 +18,7 @@ function parseSDKData(reqBody) {
 				try {
 					data = JSON.parse(trimmed);
 				}
-				catch (e) {
+				catch {
 					throw new Error('unable to parse incoming data (tried JSON)');
 				}
 			}
@@ -26,24 +26,24 @@ function parseSDKData(reqBody) {
 			// handling multipart form data / base64
 			else {
 				try {
-					data = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf-8'));
+					data = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf8'));
 				}
-				catch (e) {
+				catch {
 					// handling sendBeacon: data=VALUE
 					try {
 						const eqIndex = trimmed.indexOf('=');
 						if (eqIndex < 0) throw new Error('unable to parse incoming data (no delimiter)');
-						const body = trimmed.substring(eqIndex + 1);
+						const body = trimmed.slice(eqIndex + 1);
 						if (!body) throw new Error('unable to parse incoming data (tried sendBeacon)');
 						const decoded = decodeURIComponent(body);
 
 						try {
 							data = JSON.parse(decoded);
 						} catch {
-							data = JSON.parse(Buffer.from(decoded, 'base64').toString('utf-8'));
+							data = JSON.parse(Buffer.from(decoded, 'base64').toString('utf8'));
 						}
 					}
-					catch (e) {
+					catch {
 						throw new Error('unable to parse incoming data (tried base64)');
 					}
 
@@ -83,8 +83,8 @@ function parseSDKData(reqBody) {
 		throw new Error('data is not an array (unknown format)', reqBody);
 
 	}
-	catch (e) {
-		console.error(e);
+	catch (error) {
+		console.error(error);
 		console.error('unable to parse incoming data');
 		console.error('reqBody:', reqBody);
 		return [];

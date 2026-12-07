@@ -7,8 +7,9 @@ require('dotenv').config();
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const bodyParser = require('body-parser');
-// @ts-ignore
-const fetchRetry = require('fetch-retry');
+// fetch-retry's index.d.ts declares `export default`, but index.js sets `module.exports = fn`: require() returns the function itself.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the library's own types are wrong for require(); this names the real runtime shape
+const fetchRetry = /** @type {typeof import('fetch-retry').default} */ (/** @type {unknown} */ (require('fetch-retry')));
 const setupCORS = require('./components/corsConfig');
 const { parseSDKData } = require('./components/parser');
 const { version } = require('./package.json');
@@ -49,10 +50,15 @@ const API_HOSTS = {
 // a network error, an attempt timeout, 429, or a gateway error (502/503/504). A plain 500 or a 4xx is not retried.
 // /track dedupes on $insert_id, so a retry after a timeout that did land does not double count.
 const UPSTREAM_RETRIES = 2; // 3 attempts in all
-const UPSTREAM_RETRY_STATUS = [429, 502, 503, 504];
+const UPSTREAM_RETRY_STATUS = new Set([429, 502, 503, 504]);
 const UPSTREAM_ATTEMPT_TIMEOUT_MS = 10_000;
 const UPSTREAM_RETRY_DELAY_MS = 250; // doubles per retry: 250, 500
-const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
+/**
+ * @param {string} name
+ * @returns {name is Region}
+ */
+const isRegion = name => Object.hasOwn(API_HOSTS, name);
+const REGIONS = Object.keys(API_HOSTS).filter(isRegion);
 
 /**
  * Build the proxy app. No side effects: it does not listen and installs no process handlers.
@@ -74,8 +80,8 @@ const REGIONS = /** @type {Region[]} */ (Object.keys(API_HOSTS));
 function createApp(opts = {}) {
 	const { token: MIXPANEL_TOKEN = '', runtime: RUNTIME = 'unknown' } = opts;
 	const hosts = { ...API_HOSTS, ...opts.apiHosts };
-	const requested = /** @type {Region} */ (String(opts.region || 'US').toLowerCase());
-	const DEFAULT_REGION = REGIONS.includes(requested) ? requested : 'us';
+	const requested = String(opts.region || 'US').toLowerCase();
+	const DEFAULT_REGION = isRegion(requested) ? requested : 'us';
 	const app = express();
 	const logLevel = RUNTIME === 'dev' ? 'debug' : 'error';
 	// the deployed commit (cloudbuild.yaml sets SERVICE_VERSION to the image tag); smoke tests check it
@@ -87,7 +93,7 @@ function createApp(opts = {}) {
 	const fetch = fetchRetry((url, init) => global.fetch(url, { ...init, signal: AbortSignal.timeout(attemptTimeoutMs) }), {
 		retries: UPSTREAM_RETRIES,
 		retryDelay: attempt => retryDelayMs * 2 ** attempt,
-		retryOn: (attempt, error, response) => attempt < UPSTREAM_RETRIES && (error !== null || UPSTREAM_RETRY_STATUS.includes(response.status))
+		retryOn: (attempt, error, response) => attempt < UPSTREAM_RETRIES && (error !== null || UPSTREAM_RETRY_STATUS.has(response.status))
 	});
 
 	// MIDDLEWARE (CORS first, so prefixed routes and their preflights get it too)
@@ -141,20 +147,24 @@ function createApp(opts = {}) {
 
 		// Express matches mount paths case-insensitively; the contract is lowercase only, so /EU/... skips this router.
 		// Then one INFO line per prefixed request, so a misrouted project shows in the logs (route only: no query, body or headers).
-		if (prefixed) router.use((req, res, next) => {
-			if (req.baseUrl !== `/${region}`) return next('router');
-			console.log(JSON.stringify({ severity: 'INFO', message: `[region] ${region} ${req.method} ${req.path} -> ${upstream}` }));
-			next();
-		});
+		if (prefixed) {
+			router.use((req, res, next) => {
+				if (req.baseUrl !== `/${region}`) return next('router');
+				console.log(JSON.stringify({ severity: 'INFO', message: `[region] ${region} ${req.method} ${req.path} -> ${upstream}` }));
+				next();
+			});
+		}
 
 		// pass-through (streamed, not parsed). hpm forwards req.originalUrl, so strip the /<region> prefix.
-		const passthrough = createProxyMiddleware({
+		/** @type {import('http-proxy-middleware').Options} */
+		const passthroughOptions = {
 			target: baseUrl,
 			changeOrigin: true,
-			...(prefixed ? { pathRewrite: { [`^/${region}/`]: '/' } } : {}),
 			logLevel,
 			logProvider: proxyLogProvider
-		});
+		};
+		if (prefixed) passthroughOptions.pathRewrite = { [`^/${region}/`]: '/' };
+		const passthrough = createProxyMiddleware(passthroughOptions);
 		router.use('/record', passthrough);
 		router.use('/flags', passthrough);
 
@@ -163,14 +173,19 @@ function createApp(opts = {}) {
 		router.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
 		router.use(bodyParser.text({ type: 'text/plain', limit: '10mb' }));
 
-		// ROUTES
-		router.post('/track', async (req, res) => await handleMixpanelData('track', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/track-event
-		router.post('/engage', async (req, res) => await handleMixpanelData('engage', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/engage
-		router.post('/groups', async (req, res) => await handleMixpanelData('groups', baseUrl, req, res)); //? https://developer.mixpanel.com/reference/groups
-		router.all('/ping', (req, res) => res.status(200).json({
-			status: "OK", message: "pong", version, commit: COMMIT,
-			...(prefixed ? { region, upstream } : {})
-		}));
+		// ROUTES (Express 4 ignores a handler's promise: hand a rejection to the error handler, not to unhandledRejection)
+		router.post('/track', (req, res, next) => { handleMixpanelData('track', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/track-event
+		router.post('/engage', (req, res, next) => { handleMixpanelData('engage', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/engage
+		router.post('/groups', (req, res, next) => { handleMixpanelData('groups', baseUrl, req, res).catch(next); }); //? https://developer.mixpanel.com/reference/groups
+		router.all('/ping', (req, res) => {
+			/** @type {{ status: string, message: string, version: string, commit: string, region?: Region, upstream?: string }} */
+			const body = { status: "OK", message: "pong", version, commit: COMMIT };
+			if (prefixed) {
+				body.region = region;
+				body.upstream = upstream;
+			}
+			res.status(200).json(body);
+		});
 		return router;
 	}
 
@@ -288,19 +303,29 @@ function createApp(opts = {}) {
  * SIGTERM (Cloud Run scale-down / deploy) flushes too, only when alerts are on.
  */
 function installCrashAlerts() {
-	const crash = (/** @type {string} */ kind) => (/** @type {any} */ err) => {
-		console.error(err?.stack || err);
-		slackAlerts.notify({ message: `[process] ${kind}: ${String(err?.message || err).split('\n')[0]}`, component: 'process', error: err });
-		slackAlerts.flush().finally(() => process.exit(1));
+	const crash = (/** @type {string} */ kind) => (/** @type {unknown} */ err) => {
+		console.error(errorField(err, 'stack') || err);
+		slackAlerts.notify({ message: `[process] ${kind}: ${String(errorField(err, 'message') || err).split('\n')[0]}`, component: 'process', error: err });
+		void slackAlerts.flush().finally(() => process.exit(1));
 	};
 	process.on('uncaughtException', crash('uncaughtException'));
 	process.on('unhandledRejection', crash('unhandledRejection'));
 	if (slackAlerts.enabled()) {
-		process.once('SIGTERM', () => { slackAlerts.flush().finally(() => process.exit(0)); });
+		process.once('SIGTERM', () => { void slackAlerts.flush().finally(() => process.exit(0)); });
 	}
 }
 
 // helpers
+/**
+ * `err.stack` / `err.message` when the thrown value has one (a rejection reason can be anything).
+ * @param {unknown} err
+ * @param {'stack' | 'message'} key
+ * @returns {unknown}
+ */
+function errorField(err, key) {
+	return typeof err === 'object' && err !== null && key in err ? err[key] : undefined;
+}
+
 function pp(obj) {
 	return JSON.stringify(obj, null, 2);
 }

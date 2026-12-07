@@ -1,7 +1,7 @@
 name: CI / CD
 run-name: "${{ github.event_name == 'workflow_dispatch' && format('manual deploy ({0}, promote={1})', github.ref_name, inputs.promote) || github.event.head_commit.message || github.event.pull_request.title }}"
 
-# PR and push: unit tests, live tests (real Mixpanel), Docker build.
+# PR and push: typecheck, lint, unit tests, live tests (real Mixpanel), Docker build.
 # Push to main: all of the above, then deploy (scripts/deploy.sh): no-traffic candidate -> smoke -> 100% -> smoke.
 on:
   pull_request:
@@ -33,6 +33,8 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
   live:

@@ -1,9 +1,8 @@
 /* cSpell:disable */
-//@ts-nocheck
 const { parseSDKData } = require('../../components/parser');
 
 describe('PARSING', () => {
-	console.error = jest.fn();
+	jest.spyOn(console, 'error').mockImplementation(() => { });
 	test('{}', () => {
 		const input = JSON.stringify({ key: 'value' });
 		expect(parseSDKData(input)).toEqual([{ key: 'value' }]);

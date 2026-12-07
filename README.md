@@ -85,6 +85,8 @@ npm run frontend            # demo page on :3000
 
 | Command | What it does | Network | CI |
 | --- | --- | --- | --- |
+| `npm run typecheck` | `tsc -p jsconfig.json` (checkJs over server.js, components/, tests/) | none | yes |
+| `npm run lint` | oxlint with `@cloudflare/oxlint-config`, type-aware ([oxlint.config.mts](oxlint.config.mts)) | none | yes |
 | `npm test` | Unit tests. A local fake stands in for Mixpanel | none | yes |
 | `npm run test:live` | A local proxy against real Mixpanel and the CDN | yes, needs `MIXPANEL_TOKEN` | yes |
 | `SMOKE_URL=<url> npm run test:smoke` | The live checks against a deployed URL | yes, needs `MIXPANEL_TOKEN` | in deploy |
