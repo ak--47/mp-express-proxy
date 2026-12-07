@@ -83,8 +83,8 @@ function parseSDKData(reqBody) {
 		throw new Error('data is not an array (unknown format)', reqBody);
 
 	}
-	catch (e) {
-		console.error(e);
+	catch (error) {
+		console.error(error);
 		console.error('unable to parse incoming data');
 		console.error('reqBody:', reqBody);
 		return [];

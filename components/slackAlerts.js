@@ -123,12 +123,12 @@ class SlackAlerts {
 			this.track(new Promise(resolve => {
 				this.defer(() => {
 					try { this.record(info, atMs); }
-					catch (err) { warn('[slack-alerts] notify failed', err, this.url()); }
+					catch (error) { warn('[slack-alerts] notify failed', error, this.url()); }
 					resolve();
 				});
 			}));
-		} catch (err) {
-			warn('[slack-alerts] notify failed', err, this.url());
+		} catch (error) {
+			warn('[slack-alerts] notify failed', error, this.url());
 		}
 	}
 
@@ -216,8 +216,8 @@ class SlackAlerts {
 				signal: AbortSignal.timeout(POST_TIMEOUT_MS)
 			});
 			if (!res.ok) console.warn(JSON.stringify({ severity: 'WARNING', message: '[slack-alerts] post failed', status: res.status }));
-		} catch (err) {
-			warn('[slack-alerts] post failed', err, this.url());
+		} catch (error) {
+			warn('[slack-alerts] post failed', error, this.url());
 		}
 	}
 

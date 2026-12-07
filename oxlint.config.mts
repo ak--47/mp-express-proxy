@@ -14,7 +14,6 @@ export default defineConfig({
 		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
-		'unicorn/catch-error-name': 'off',
 		'unicorn/consistent-function-scoping': 'off',
 	},
 	overrides: [
