@@ -14,12 +14,15 @@ export default defineConfig({
 		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
-		'unicorn/consistent-function-scoping': 'off',
 	},
 	overrides: [
 		{
 			files: ['tests/**'],
 			env: { jest: true },
+			rules: {
+				// Test helpers sit beside the describe/test that uses them; hoisting them only hurts readability.
+				'unicorn/consistent-function-scoping': 'off',
+			},
 		},
 	],
 });

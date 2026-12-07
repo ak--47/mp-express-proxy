@@ -1,9 +1,9 @@
-module.exports = function (app) {
-	function varyAppend(res, val) {
-		const cur = res.getHeader('Vary');
-		res.setHeader('Vary', cur ? `${cur}, ${val}` : val);
-	}
+function varyAppend(res, val) {
+	const cur = res.getHeader('Vary');
+	res.setHeader('Vary', cur ? `${cur}, ${val}` : val);
+}
 
+module.exports = function (app) {
 	app.use((req, res, next) => {
 		const origin = req.headers.origin;
 		if (origin) {
