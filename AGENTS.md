@@ -11,7 +11,7 @@ One place only: Cloud Run `express-proxy`, project `mixpanel-gtm-training`, `us-
 Merge to `main` deploys to production. [scripts/deploy.sh](scripts/deploy.sh) deploys a no-traffic `candidate` revision, smoke-tests it, moves traffic, and smoke-tests again (rolling back on failure). Every route change therefore needs a check in [tests/contract.js](tests/contract.js): that file is the smoke gate for every deploy.
 
 Before you push:
-- `npm test` is green (unit, no network).
+- `npm run typecheck`, `npm run lint` and `npm test` are green (no network).
 - `npm run test:live` is green (real Mixpanel; needs `MIXPANEL_TOKEN` in `.env`).
 - For a change to routing or forwarding: `npm run test:delivery` is green. It finds the events in the US and EU test projects with the Query API, the only check that proves data landed.
 - Behavior visible to clients (a route, a status code, a header) is unchanged unless the task asks for the change.
