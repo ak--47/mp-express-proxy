@@ -1,6 +1,6 @@
 // Shared test helpers. No globals, no child processes: each suite starts its own server on a free port.
 require('dotenv').config();
-const http = require('http');
+const http = require('node:http');
 const { createApp } = require('../server');
 
 /**

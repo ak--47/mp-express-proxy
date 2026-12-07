@@ -19,7 +19,6 @@ export default defineConfig({
 		'unicorn/no-useless-spread': 'off',
 		'unicorn/numeric-separators-style': 'off',
 		'unicorn/prefer-at': 'off',
-		'unicorn/prefer-node-protocol': 'off',
 		'unicorn/prefer-string-raw': 'off',
 		'unicorn/prefer-string-replace-all': 'off',
 		'unicorn/prefer-string-slice': 'off',

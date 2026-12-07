@@ -2,8 +2,8 @@
 // proxy, on demo/index.html. The demo calls mixpanel.init(""), so the proxy runs in
 // forced-token mode with MIXPANEL_TOKEN. Needs Chrome for Puppeteer (npx puppeteer browsers install chrome).
 // Puppeteer is ESM-only, so this suite loads it with import() (npm run test:browser sets --experimental-vm-modules).
-const path = require('path');
-const http = require('http');
+const path = require('node:path');
+const http = require('node:http');
 const express = require('express');
 const { createApp } = require('../../server');
 const { requireToken } = require('../helpers');
