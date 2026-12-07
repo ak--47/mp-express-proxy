@@ -80,9 +80,11 @@ function warn(message, err, url) {
  * @property {string} [detail]     extra WHY text
  */
 
+/** @typedef {(url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status'>>} PostFetch the slice of fetch() that post() uses */
+
 class SlackAlerts {
 	/**
-	 * @param {{fetchImpl?: typeof fetch, now?: () => number, env?: NodeJS.ProcessEnv, defer?: (fn: () => void) => void}} [deps]
+	 * @param {{fetchImpl?: PostFetch, now?: () => number, env?: NodeJS.ProcessEnv, defer?: (fn: () => void) => void}} [deps]
 	 */
 	constructor({ fetchImpl, now, env, defer } = {}) {
 		this.fetchImpl = fetchImpl || ((url, init) => fetch(url, init));

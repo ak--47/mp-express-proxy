@@ -1,5 +1,4 @@
 /* cSpell:disable */
-//@ts-nocheck
 const { formatAlert, logsExplorerUrl } = require('../../components/alertFormat');
 const { SlackAlerts, hpmLogProvider, scrub, CAP_PER_HOUR, DEDUPE_WINDOW_MS } = require('../../components/slackAlerts');
 
@@ -7,7 +6,10 @@ const AT = Date.parse('2026-11-27T04:15:00Z'); // 11:15 PM ET
 const HOOK = 'https://hooks.slack.com/services/T000/B000/secretsecret';
 const PROD_ENV = { RUNTIME: 'prod', K_SERVICE: 'express-proxy', SLACK_ALERT_WEBHOOK_URL: HOOK };
 
-/** A SlackAlerts with a recording fetch, a settable clock, and inline defer. */
+/**
+ * A SlackAlerts with a recording fetch, a settable clock, and inline defer.
+ * @param {{ env?: NodeJS.ProcessEnv, fetchImpl?: import('../../components/slackAlerts').PostFetch }} [opts]
+ */
 function harness({ env = PROD_ENV, fetchImpl } = {}) {
 	const posts = [];
 	let now = AT;
@@ -15,7 +17,7 @@ function harness({ env = PROD_ENV, fetchImpl } = {}) {
 		env,
 		now: () => now,
 		defer: fn => fn(),
-		fetchImpl: fetchImpl || (async (url, init) => { posts.push({ url, text: JSON.parse(init.body).text }); return { ok: true, status: 200 }; })
+		fetchImpl: fetchImpl || (async (url, init) => { posts.push({ url, text: JSON.parse(String(init.body)).text }); return { ok: true, status: 200 }; })
 	});
 	return { alerts, posts, advance: ms => { now += ms; } };
 }
