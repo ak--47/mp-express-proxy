@@ -9,9 +9,10 @@ export default defineConfig({
 	options: { typeAware: true, typeCheck: true },
 	// Temporarily off for the migration baseline; each rule is evaluated in its own commit.
 	rules: {
+		// Kept off: the 3 chains run over arrays of a few items; filter().map() reads clearer than iterator helpers or a reducer.
+		'quality/no-array-filter-map': 'off',
 		'curly': 'off',
 		'no-console': 'off',
-		'quality/no-array-filter-map': 'off',
 		'quality/no-conditional-empty-object-spread': 'off',
 		'typescript/no-require-imports': 'off',
 	},
