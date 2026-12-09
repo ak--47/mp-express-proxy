@@ -10,6 +10,8 @@ fixed.
 
 ## shipped
 
+- 2026-12-08: runtime account moved off the default compute account (stolen token, account disabled; every request was 500 because instances could not read the Slack secret) to `express-proxy-prod-ak` (only `secretAccessor` on `fde-slack-alert-webhook`). `cloudbuild.yaml` passes `--service-account`. Detail: [plans/service-account.md](plans/service-account.md).
+
 - 2026-12-06: oxlint (type-aware, `typeCheck`) with `@cloudflare/oxlint-config`, `jsconfig.json` + `npm run typecheck` (TS 7, checkJs, strict off), both in CI. Fixed a crash: a throw in a /track /engage /groups handler (e.g. `?ip=1` on a record with no `properties`) was an unhandled rejection, so the process exited; it now goes to the error handler (500 + alert). Rules kept off and why: [oxlint.config.mts](oxlint.config.mts).
 
 - 2026-12-03: upstream retry for /track, /engage, /groups ([server.js](server.js) `UPSTREAM_*`). Cause: 3 × 500 at 17:05 UTC when api.mixpanel.com hung 9 s and sent an HTML page; `fetch-retry` had `retryOn: []` (network errors only) and `.json()` threw on the HTML. Now: 3 attempts, 10 s timeout each, retry on network error, timeout, 429, 502, 503, 504; a non-JSON answer logs the upstream status. Added the `/deploy` skill ([.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md)). Open: `test:delivery` reads back fail with 403 "Service account auth is limited to ingestion-api"; the service account in `.env` lost Query API access.
