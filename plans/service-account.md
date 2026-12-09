@@ -41,3 +41,10 @@ Cloud Build account. Both already hold project-wide `roles/iam.serviceAccountUse
 - Key-file credentials in env: none.
 - The `customer-sites` repo (`inuit/proxy/scripts/gcp-run-deploy.sh`) deploys to the same service name by default.
   It now passes the same `--service-account`.
+
+## Local runs, no keys
+AK holds `roles/iam.serviceAccountTokenCreator` on `express-proxy-prod-ak`. To run locally as the service's own account:
+```
+gcloud auth application-default login --impersonate-service-account=express-proxy-prod-ak@mixpanel-gtm-training.iam.gserviceaccount.com
+```
+The gitignored `.env` holds the same email as `GCP_SERVICE_ACCOUNT`. Never create a key for this account.
