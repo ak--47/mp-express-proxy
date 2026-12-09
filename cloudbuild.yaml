@@ -46,6 +46,9 @@ steps:
       - '--no-traffic'
       - '--tag=candidate'
       - '--labels=commit-sha=${_TAG}'
+      # Runtime identity: its own least-privilege account (only secretAccessor on fde-slack-alert-webhook).
+      # See plans/service-account.md. Never the default compute account.
+      - '--service-account=express-proxy-prod-ak@$PROJECT_ID.iam.gserviceaccount.com'
       # Runtime env for the service. '^@^' sets '@' as the list separator so values may contain commas.
       # --set-env-vars replaces the full env set, so this list is the complete live config.
       # SERVICE_VERSION is the commit; /ping reports it and the smoke tests check it.
