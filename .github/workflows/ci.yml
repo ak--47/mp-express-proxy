@@ -88,7 +88,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [unit, live, docker]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      id-token: write
     # One deploy at a time; a queued deploy waits instead of cancelling one in flight.
     concurrency:
       group: deploy-express-proxy
@@ -100,9 +103,10 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: projects/1078767167468/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: gha-deployer@mixpanel-gtm-training.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
           project_id: mixpanel-gtm-training
