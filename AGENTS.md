@@ -23,7 +23,7 @@ Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gclou
 - **Privacy.** The proxy carries other people's tracking data. Logs and Slack alerts carry the route, status and error only: never a body, query string, header or token. [components/slackAlerts.js](components/slackAlerts.js) `scrub()` is the last line of defense, not the first.
 - **Fixed upstreams.** Upstream hosts are constants (`API_HOSTS`, `cdn.mxpnl.com`). No request value may choose a host; a region prefix only picks one of the 3 constants.
 - **Client errors are 4xx.** A bad request from a client logs a WARNING and posts no alert. 5xx means our bug or an upstream failure, and it alerts #fde.
-- **Public repo.** Secrets live in GitHub Actions secrets (`GCP_SA_KEY`, `MIXPANEL_TOKEN`, `SLACK_ALERT_WEBHOOK_URL`) and Secret Manager (`fde-slack-alert-webhook`). Commit none of them, and none in `plans/` or `MEMORY.md`.
+- **Public repo.** Secrets live in GitHub Actions secrets (`MIXPANEL_TOKEN`, `SLACK_ALERT_WEBHOOK_URL`; CI deploys through Workload Identity Federation, no key) and Secret Manager (`fde-slack-alert-webhook`). Commit none of them, and none in `plans/` or `MEMORY.md`.
 
 ## Linting and types
 
