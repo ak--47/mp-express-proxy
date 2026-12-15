@@ -45,7 +45,7 @@ steps:
       # New revision gets no traffic until scripts/deploy.sh smoke-tests it at the `candidate` tag URL.
       - '--no-traffic'
       - '--tag=candidate'
-      - '--labels=commit-sha=${_TAG}'
+      - '--labels=commit-sha=${_TAG},fleet-service=mp-express-proxy,fleet-repo=mp-express-proxy,fleet-sub=${_SERVICE}'
       # Runtime identity: its own least-privilege account (only secretAccessor on fde-slack-alert-webhook).
       # See plans/service-account.md. Never the default compute account.
       - '--service-account=express-proxy-prod-ak@$PROJECT_ID.iam.gserviceaccount.com'
