@@ -10,6 +10,8 @@ fixed.
 
 ## shipped
 
+- 2026-12-18: `/deploy` hands CI, the squash merge and the CD run to `scripts/ship.mjs` (vendored copy, kept unchanged, out of oxlint), run in the background; it gates on the 3 required checks only, not `npm audit`.
+
 - 2026-12-18: AWS Lambda dropped for good: `archive/lambda.yml` and the AWS deploy scripts deleted. Memory cap 5,000 words, `MEMORY.md` read on demand, `scripts/check-memory-cap.mjs` runs in `npm test`.
 
 - 2026-12-08: runtime account moved off the default compute account (stolen token, account disabled; every request was 500 because instances could not read the Slack secret) to `express-proxy-prod-ak` (only `secretAccessor` on `fde-slack-alert-webhook`). `cloudbuild.yaml` passes `--service-account`. Detail: [plans/service-account.md](plans/service-account.md).
