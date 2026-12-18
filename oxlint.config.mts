@@ -5,8 +5,7 @@ export default defineConfig({
 	extends: [cloudflare],
 	env: cloudflare.env,
 	// archive/ holds code for retired hosts and stays out of every change (AGENTS.md); demo/ is a static page.
-	// scripts/check-memory-cap.mjs is copied unchanged from the setup-planning skill, so it is not edited to fit these rules.
-	ignorePatterns: [...cloudflare.ignorePatterns, 'archive/**', 'demo/**', 'scripts/check-memory-cap.mjs'],
+	ignorePatterns: [...cloudflare.ignorePatterns, 'archive/**', 'demo/**'],
 	options: { typeAware: true, typeCheck: true },
 	rules: {
 		// The code base uses one-line `if (x) return y;` throughout; braces are required only when the body spans lines.
