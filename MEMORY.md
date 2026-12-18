@@ -10,6 +10,8 @@ fixed.
 
 ## shipped
 
+- 2026-12-18: AWS Lambda dropped for good: `archive/lambda.yml` and the AWS deploy scripts deleted. Memory cap 5,000 words, `MEMORY.md` read on demand, `scripts/check-memory-cap.mjs` runs in `npm test`.
+
 - 2026-12-08: runtime account moved off the default compute account (stolen token, account disabled; every request was 500 because instances could not read the Slack secret) to `express-proxy-prod-ak` (only `secretAccessor` on `fde-slack-alert-webhook`). `cloudbuild.yaml` passes `--service-account`. Detail: [plans/service-account.md](plans/service-account.md).
 
 - 2026-12-06: oxlint (type-aware, `typeCheck`) with `@cloudflare/oxlint-config`, `jsconfig.json` + `npm run typecheck` (TS 7, checkJs, strict off), both in CI. Fixed a crash: a throw in a /track /engage /groups handler (e.g. `?ip=1` on a record with no `properties`) was an unhandled rejection, so the process exited; it now goes to the error handler (500 + alert). Rules kept off and why: [oxlint.config.mts](oxlint.config.mts).

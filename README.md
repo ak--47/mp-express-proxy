@@ -110,4 +110,4 @@ A failure on `main` posts to #fde. To deploy by hand: `npm run deploy` (needs `g
 
 ## Archive
 
-[archive/](archive/) holds the old deploy files for AWS Lambda, Azure Functions and Cloud Functions, plus the old load test. They are not maintained.
+[archive/](archive/) holds the old deploy files for Azure Functions and Cloud Functions, plus the old load test. They are not maintained.
