@@ -4,7 +4,7 @@ A public proxy for the Mixpanel JS SDK. It is a critical service: AK's sites, AK
 
 ## Where it runs
 
-One place only: Cloud Run `express-proxy`, project `mixpanel-gtm-training`, `us-central1`. [cloudbuild.yaml](cloudbuild.yaml) is the complete live config. Code for other hosts sits in [archive/](archive/): leave it out of every change.
+One place only: Cloud Run `express-proxy`, project `mixpanel-gtm-training`, `us-central1`. [cloudbuild.yaml](cloudbuild.yaml) is the complete live config. Old deploy files for Azure Functions and Cloud Functions sit in [archive/](archive/): leave it out of every change.
 
 ## Ship path
 
@@ -50,6 +50,8 @@ Specs, implementation plans, research notes, and working context docs live in `.
 
 ## Memory
 
-**MEMORY.md** at the repo root is the running log of shipped work and decisions, read at the start of every session and updated at the end of every one. Update it every time you ship: what shipped, what was decided, what broke and how it was fixed. Newest first.
+**[MEMORY.md](MEMORY.md)** at the repo root is the running log of shipped work and decisions. Newest first. Read it before you change behavior that a past decision set, or when a task refers to earlier work. Update it every time you ship: what shipped, what was decided, what broke and how it was fixed. Open `memory-archive/` only when a task needs history older than the live file.
 
-**MEMORY.md is capped at ~8,000 words, and an entry is an index, not a record**: date, what shipped or was decided, and a link to the spec, deliverable, or plan carrying the real detail. When the file passes 8,000 words, sweep it: promote anything durable out of the entries about to leave, then move whole entries verbatim, oldest first, into `memory-archive/YYYY-MM.md`. Archived entries are never edited or rewritten.
+**MEMORY.md is capped at 5,000 words, and an entry is an index, not a record**: date, what shipped or was decided, and a link to the spec, deliverable, or plan carrying the real detail. When the file passes 5,000 words, sweep it: promote anything durable out of the entries about to leave, then move whole entries verbatim, oldest first, into `memory-archive/YYYY-MM.md`. Archived entries are never edited or rewritten.
+
+`scripts/check-memory-cap.mjs` enforces the cap; it runs in `npm test` (`tests/unit/memory-cap.test.js`), so CI runs it.
