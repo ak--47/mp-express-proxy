@@ -5,7 +5,8 @@ export default defineConfig({
 	extends: [cloudflare],
 	env: cloudflare.env,
 	// archive/ holds code for retired hosts and stays out of every change (AGENTS.md); demo/ is a static page.
-	ignorePatterns: [...cloudflare.ignorePatterns, 'archive/**', 'demo/**'],
+	// scripts/ship.mjs is a vendored copy of the ship script, kept unchanged.
+	ignorePatterns: [...cloudflare.ignorePatterns, 'archive/**', 'demo/**', 'scripts/ship.mjs'],
 	options: { typeAware: true, typeCheck: true },
 	rules: {
 		// The code base uses one-line `if (x) return y;` throughout; braces are required only when the body spans lines.

@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Ship local changes on main to production. Runs the local test gate, puts the changes in a PR (or reuses the open one), waits for CI, squash-merges, then watches the CD deploy and checks /ping.
+description: Ship local changes on main to production. Runs the local test gate, puts the changes in a PR (or reuses the open one), hands CI, the squash merge and the CD deploy to scripts/ship.mjs, then checks /ping.
 disable-model-invocation: true
 allowed-tools: Bash
 ---
@@ -74,50 +74,41 @@ gh pr create --base main --title "<subject>" --body "<summary bullets + which lo
 
 Update `MEMORY.md` (newest first, one index line with a link) in the same commit. AGENTS.md requires it on every ship.
 
-## 5. Wait for CI
+## 5. CI, merge, deploy: `scripts/ship.mjs`
+
+Run this in the background (Claude Code: the Bash tool's `run_in_background`). It follows the required
+checks, the squash merge and the `CI / CD` push run (tests, then `deploy`) with no model, then prints one
+JSON line. Read only that line; do not poll yourself.
 
 ```bash
-gh pr checks <pr> --watch --interval 10
+node scripts/ship.mjs watch <pr> --merge squash \
+  --checks "Unit tests,Live tests (real Mixpanel),Docker build" \
+  --sync "$(git worktree list | head -1 | cut -d' ' -f1)"
 ```
 
-Required checks (branch protection): `Unit tests`, `Live tests (real Mixpanel)`, `Docker build`.
-`npm audit` reports only and does not block.
+`--checks` names the required checks: `npm audit` reports only and does not block.
 
-On failure:
-
-```bash
-gh run view <run-id> --log-failed
-```
-
-Explain the failing step and the cause in plain words. If the fix is clear, commit and push to the
-same branch, then watch again. Stop after 2 failed fix attempts and hand off with the PR and run URLs.
-
-## 6. Merge
-
-```bash
-gh pr merge <pr> --squash --delete-branch
-gh pr view <pr> --json state,mergeCommit   # state must be MERGED
-git checkout main && git pull --ff-only origin main && git branch -D <branch>
-```
+- `shipped`: merged, remote branch deleted, the push run passed. If `synced` is false, run
+  `git checkout main && git pull --ff-only origin main && git branch -D <branch>`. Go to step 6.
+- `checks_failed`: read `log_tail` of each `failed` check. Explain the failing step and the cause in
+  plain words. If the fix is clear, commit and push to the same branch, then run `watch` again. Stop
+  after 2 failed fix attempts and hand off with the PR and run URLs.
+- `deploy_failed`: read `log_tail`. `scripts/deploy.sh` rolls back by itself when the live smoke fails.
+  Check `/ping` (step 6) and report which commit is serving. A failure on `main` also posts to #fde
+  (`notify-failure` job).
+- `blocked`: tell the user why GitHub refused. `timeout`: report the `stage`.
 
 Never push to `main` directly. `enforce_admins` is off, so an admin push would succeed and skip the PR checks.
+Never "fix" a deploy with a bare `gcloud run deploy` or `gcloud builds submit`. Re-run the workflow
+(`gh run rerun <run-id> --failed`) or `npm run deploy`.
 
-## 7. Watch the deploy
+## 6. Check /ping
 
 ```bash
-SHA=$(gh pr view <pr> --json mergeCommit --jq .mergeCommit.oid)
-RUN=$(gh run list --workflow=ci.yml --commit "$SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$RUN" --exit-status
-curl -s https://express-proxy-lmozz6xkha-uc.a.run.app/ping   # "commit" must equal $SHA
+curl -s https://express-proxy-lmozz6xkha-uc.a.run.app/ping   # "commit" must equal merge_sha
 ```
 
-- A failed `deploy` job: `gh run view "$RUN" --log-failed`. `scripts/deploy.sh` rolls back by itself
-  when the live smoke fails. Check `/ping`, and report which commit is serving.
-- A failure on `main` also posts to #fde (`notify-failure` job).
-- Never "fix" a deploy with a bare `gcloud run deploy` or `gcloud builds submit`. Re-run the workflow
-  (`gh run rerun "$RUN" --failed`) or `npm run deploy`.
-
-## 8. Report
+## 7. Report
 
 ```
 Shipped: <subject>
