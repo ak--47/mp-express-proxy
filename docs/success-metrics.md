@@ -15,7 +15,7 @@ The proxy sends no Mixpanel events about itself. Every metric comes from data th
 ## How to read them
 
 - Requests and time per request count every request, preflights included.
-- The site metrics read a 1 in 10 sample: `sample(insertId, 0.1)`. A site with very few requests can be missed. Known automated probes are left out.
+- The site metrics read a 1 in 10 sample: `sample(insertId, 0.1)`. A site with very few requests can be missed. Two known scanner user agents are left out. Other automated probes can still count.
 - A browser often sends only the origin as the referrer across origins. So the metric is the host, not the page.
 - A request with no referrer names no site. It counts as not set.
 - Request logs are kept for 30 days, so the site metrics cannot look further back.
