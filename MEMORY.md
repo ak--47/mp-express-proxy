@@ -6,6 +6,8 @@ fixed.
 
 ## decisions
 
+- 2026-12-26: success metrics come from Cloud Monitoring and Cloud Run request logs; no Mixpanel tracking in the proxy. See [docs/success-metrics.md](docs/success-metrics.md).
+
 - 2026-11-30: Cloud Run is the only host. CD deploys through `scripts/deploy.sh` (no-traffic candidate, smoke, promote, smoke, auto rollback). Browser tests stay local. See [plans/completed/2026-11-30-cloud-run-only-ci-cd.md](plans/completed/2026-11-30-cloud-run-only-ci-cd.md).
 
 ## shipped
