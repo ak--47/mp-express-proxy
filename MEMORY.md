@@ -1,27 +1,42 @@
 # MEMORY
 
-Running log of shipped work + decisions. Newest first. Update every
-session: what shipped, what was decided, what broke and how it was
-fixed.
+Why this repo is the way it is. Git has what changed; never repeat it here. Newest first in each section. The rules
+are in the Memory section of `AGENTS.md`.
 
-## decisions
+Entry shape: `- <yyyy-mm-dd>: <what was decided or learned>. Why: <the reason>. Rejected: <what, and why not>.`
 
-- 2026-12-26: success metrics come from Cloud Monitoring and Cloud Run request logs; no Mixpanel tracking in the proxy. See [docs/success-metrics.md](docs/success-metrics.md).
+## Decisions
 
-- 2026-11-30: Cloud Run is the only host. CD deploys through `scripts/deploy.sh` (no-traffic candidate, smoke, promote, smoke, auto rollback). Browser tests stay local. See [plans/completed/2026-11-30-cloud-run-only-ci-cd.md](plans/completed/2026-11-30-cloud-run-only-ci-cd.md).
+- 2026-12-27: a merge that changes only docs, plans, memory or agent files does not deploy (AK). The checks still run.
+  Why: these files change often, and none of them reaches the image. `scripts/deploy-needed.sh` holds the list.
+- 2026-12-27: `plans/` is local only, and `MEMORY.md` and `TODO.md` stay in git (AK). Why: this repo is public. Git history
+  still shows the older plans.
+- 2026-12-26: success metrics come from Cloud Monitoring and the Cloud Run request logs. Why: Cloud Run already records
+  them, so no code change is needed. Rejected: Mixpanel tracking in the proxy. See [docs/success-metrics.md](docs/success-metrics.md).
+- 2026-12-18: AWS Lambda is dropped for good (AK), and its files are deleted, not archived. Why: not recorded.
+- 2026-12-13: CI signs in to Google Cloud through Workload Identity Federation. Why: to retire the shared deployer key and
+  its GitHub secret. Replaces the 2026-11-30 choice of a JSON key.
+- 2026-12-08: the service runs as its own account, `express-proxy-prod-ak`, which can read the Slack webhook secret and
+  nothing else. Why: a token for the default compute account was stolen, and that account is disabled. The code calls no
+  Google API, so it needs no other role. Never create a key for this account.
+- 2026-12-03: `/track`, `/engage` and `/groups` retry a network error, a timeout, 429, 502, 503 and 504. A plain 500 or
+  another 4xx is not retried. Why: Mixpanel hung for 9 s and sent an HTML page, and clients got 500s. The old retry covered
+  network errors only.
+- 2026-11-30: the region is the first part of the path (`/us`, `/eu`, `/in`). Why: `api_host` is the only SDK option that
+  reaches events, replay and flags. Rejected: a query parameter (the SDK adds it to events only), a header (the SDK has no
+  option for one), one service per region.
+- 2026-11-30: Cloud Run is the only host (AK). Why: not recorded.
+- 2026-11-30: a deploy goes to a revision with no traffic first, and rolls back if the live smoke test fails (AK). Why: not
+  recorded.
+- 2026-11-30: browser tests run on a local machine only, not in CI (AK). Why: not recorded.
 
-## shipped
+## Learned
 
-- 2026-12-18: `/deploy` hands CI, the squash merge and the CD run to `scripts/ship.mjs` (vendored copy, kept unchanged, out of oxlint), run in the background; it gates on the 3 required checks only, not `npm audit`.
+- 2026-12-08: a revision whose account cannot read its secret does not start. When the compute account was disabled, new
+  instances failed and every request returned 500.
+- 2026-12-06: Express 4 ignores the promise of an async handler. A throw in one became an unhandled rejection, and the
+  process exited. One bad client record could stop the instance. Pass the rejection to `next()`.
+- 2026-11-30: the Mixpanel Export API allows 60 queries an hour for each project, and the delivery tests hit that limit. So
+  they find events with the Query API, one call for each region every 10 s.
 
-- 2026-12-18: AWS Lambda dropped for good: `archive/lambda.yml` and the AWS deploy scripts deleted. Memory cap 5,000 words, `MEMORY.md` read on demand, `scripts/check-memory-cap.mjs` runs in `npm test`.
-
-- 2026-12-08: runtime account moved off the default compute account (stolen token, account disabled; every request was 500 because instances could not read the Slack secret) to `express-proxy-prod-ak` (only `secretAccessor` on `fde-slack-alert-webhook`). `cloudbuild.yaml` passes `--service-account`. Detail: [plans/service-account.md](plans/service-account.md).
-
-- 2026-12-06: oxlint (type-aware, `typeCheck`) with `@cloudflare/oxlint-config`, `jsconfig.json` + `npm run typecheck` (TS 7, checkJs, strict off), both in CI. Fixed a crash: a throw in a /track /engage /groups handler (e.g. `?ip=1` on a record with no `properties`) was an unhandled rejection, so the process exited; it now goes to the error handler (500 + alert). Rules kept off and why: [oxlint.config.mts](oxlint.config.mts).
-
-- 2026-12-03: upstream retry for /track, /engage, /groups ([server.js](server.js) `UPSTREAM_*`). Cause: 3 × 500 at 17:05 UTC when api.mixpanel.com hung 9 s and sent an HTML page; `fetch-retry` had `retryOn: []` (network errors only) and `.json()` threw on the HTML. Now: 3 attempts, 10 s timeout each, retry on network error, timeout, 429, 502, 503, 504; a non-JSON answer logs the upstream status. Added the `/deploy` skill ([.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md)). Open: `test:delivery` reads back fail with 403 "Service account auth is limited to ingestion-api"; the service account in `.env` lost Query API access.
-
-- 2026-11-30: live in express-proxy-00043-siw (PR #7, first CD deploy). Delivery tests (`npm run test:delivery`, local) read events back from US 3978471 and EU 3561632. The Export API allows 60 queries/hour per project and ran into 429, so the suite verifies with the Query API (segmentation by `$insert_id`), one call per region every 10 s.
-
-- 2026-11-30: CI/CD (`.github/workflows/ci.yml`), live + smoke tests, Node 24, other hosts archived, region routing `/us` `/eu` `/in` ([plans/completed/2026-11-30-region-routing.md](plans/completed/2026-11-30-region-routing.md), EU acceptance still open).
+Archive: [2026-12-before-v2.md](memory-archive/2026-12-before-v2.md)

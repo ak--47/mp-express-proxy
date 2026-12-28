@@ -11,6 +11,10 @@ The one interactive ship path for this repo. A merge to `main` deploys to produc
 workflow (`.github/workflows/ci.yml`) re-runs the tests on the push, then its `deploy` job runs
 `scripts/deploy.sh` (no-traffic candidate, smoke, promote, smoke, rollback on failure).
 
+**A docs-only merge deploys nothing.** The push run still tests, and its `deploy` job is skipped. That is a success.
+`scripts/deploy-needed.sh` holds the list of docs paths. If an earlier deploy failed, a docs-only merge does not retry it:
+re-run the failed one.
+
 This proxy carries live tracking (~1.3M requests/month). A bad merge is a production incident.
 
 The name is `deploy`, not `ship`: Claude Code has a built-in `/ship`, and a built-in shadows a project
@@ -72,7 +76,8 @@ git push -u origin HEAD
 gh pr create --base main --title "<subject>" --body "<summary bullets + which local suites passed>"
 ```
 
-Update `MEMORY.md` (newest first, one index line with a link) in the same commit. AGENTS.md requires it on every ship.
+Add to `MEMORY.md` only a decision with its reason, or something learned that git does not show. Most ships need no entry.
+Remove a finished task from `TODO.md`.
 
 ## 5. CI, merge, deploy: `scripts/ship.mjs`
 
@@ -108,12 +113,14 @@ Never "fix" a deploy with a bare `gcloud run deploy` or `gcloud builds submit`. 
 curl -s https://express-proxy-lmozz6xkha-uc.a.run.app/ping   # "commit" must equal merge_sha
 ```
 
+After a docs-only merge, `commit` stays at the last deployed commit. Check only that `/ping` answers.
+
 ## 7. Report
 
 ```
 Shipped: <subject>
 PR:      <url>
 Deploy:  <run url>
-Live:    /ping commit <sha7> (matches merge)
+Live:    /ping commit <sha7> (matches merge), or "docs only, no deploy"
 Skipped: <any local suite not run, and why>
 ```

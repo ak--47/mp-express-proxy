@@ -4,7 +4,5 @@ node_modules
 lambda
 samconfig.toml
 
-# plans/ is tracked; data files in it are not
-plans/**/*.json
-plans/**/*.jsonl
-plans/**/*.csv
+# plans/ (ak-repo-setup)
+/plans/

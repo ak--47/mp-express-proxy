@@ -104,6 +104,8 @@ Merge to `main`. [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the t
 3. Traffic moves 100% to the new revision.
 4. The smoke tests run against the live URL. If they fail, traffic goes back to the previous revision.
 
+A merge that changes only docs (root `*.md`, `docs/`, `.claude/` and the like) runs the tests and skips the deploy. [scripts/deploy-needed.sh](scripts/deploy-needed.sh) holds the list.
+
 A failure on `main` posts to #fde. To deploy by hand: `npm run deploy` (needs `gcloud` auth and a clean working tree).
 
 **Roll back:** `gcloud run services update-traffic express-proxy --region us-central1 --project mixpanel-gtm-training --to-revisions <revision>=100`

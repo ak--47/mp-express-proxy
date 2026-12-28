@@ -2,9 +2,12 @@
 .git
 .github
 .claude
+.agents
+.ak-repo-setup.json
 .vscode
 node_modules
 archive
+docs
 plans
 memory-archive
 tests

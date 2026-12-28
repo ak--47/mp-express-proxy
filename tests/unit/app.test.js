@@ -215,7 +215,7 @@ describe('upstream retry (/track, /engage, /groups)', () => {
 	});
 });
 
-describe('region routing (plans/completed/2026-11-30-region-routing.md)', () => {
+describe('region routing', () => {
 	let log;
 	beforeEach(() => { log = jest.spyOn(console, 'log').mockImplementation(() => { }); });
 	afterEach(() => log.mockRestore());
