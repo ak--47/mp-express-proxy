@@ -40,19 +40,23 @@ Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gclou
 - Mixpanel `/track?verbose=1` answers `status: 1` even for an unknown token. Only `/record` and `/flags` prove that a token is valid, so the contract tests use them for that.
 - Puppeteer is ESM-only. The browser suite loads it with `import()`; `npm run test:browser` sets `--experimental-vm-modules`.
 
-<!-- ak-repo-setup:plans v3 -->
+<!-- ak-repo-setup:plans v4 -->
 ## Plans
 
 Specs, plans, research notes and working context go in `plans/`, not in root files or an ad-hoc `docs/` folder. One file
 (`<yyyy-mm-dd>-<desc>.md`) or one folder per effort. Move it whole when its state changes.
 
-- `plans/active/`: work in progress.
-- `plans/completed/`: shipped.
+- `plans/active/`: work in progress. Parked work stays here, with `Parked <yyyy-mm-dd>: waits for <what>` at the top.
+- `plans/completed/`: shipped. First move each open item to `TODO.md`: nobody reads a completed plan for work.
 - `plans/abandoned/`: stopped. Add one line at the top: the date and why.
+- The folder is the state. The top of a plan says only what comes next. Correct it in the commit that does the work: a
+  stale "not started" makes a later session build it again.
+- Code names a plan by its name (`2026-01-02-x.md` section 3), never by its path: comments and test titles too. The path changes when
+  the plan moves, and that edit to a source file deploys the service.
 - `plans/` is local only (gitignored).
 <!-- /ak-repo-setup:plans -->
 
-<!-- ak-repo-setup:todo v3 -->
+<!-- ak-repo-setup:todo v4 -->
 ## TODO
 
 [TODO.md](TODO.md) holds small tasks for later: each fits in one session and needs no plan. Newest first, one
@@ -60,7 +64,7 @@ Specs, plans, research notes and working context go in `plans/`, not in root fil
 becomes a plan in `plans/active/`.
 <!-- /ak-repo-setup:todo -->
 
-<!-- ak-repo-setup:memory v3 -->
+<!-- ak-repo-setup:memory v4 -->
 ## Memory
 
 [MEMORY.md](MEMORY.md) says why this repo is the way it is. Git says what changed. Never write the same thing in both.
@@ -81,7 +85,7 @@ becomes a plan in `plans/active/`.
 - This repo is public. `MEMORY.md`, `TODO.md` and `memory-archive/` are readable by anyone: no customer name, internal URL or
   person's detail.
 
-<!-- ak-repo-setup:guardrails v3 -->
+<!-- ak-repo-setup:guardrails v4 -->
 ## Guardrails
 
 - No AI attribution in any commit, tag, PR, issue or release: no Co-Authored-By trailer for an AI tool, no
