@@ -122,5 +122,5 @@ test('ci.yml asks the script, and the deploy job obeys', () => {
 
 test('.gcloudignore keeps the docs out of the upload', () => {
 	const lines = read('.gcloudignore').split('\n');
-	expect(lines).toEqual(expect.arrayContaining(['*.md', 'docs', 'plans', 'memory-archive', '.claude', '.agents', '.ak-repo-setup.json']));
+	expect(lines).toEqual(expect.arrayContaining(['/*.md', '/docs/', 'plans', 'memory-archive', '.claude', '.agents', '.ak-repo-setup.json']));
 });

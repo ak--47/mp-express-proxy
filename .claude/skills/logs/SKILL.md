@@ -18,7 +18,7 @@ leaves those out. Keep it that way.
 gcloud logging read \
   'resource.type="cloud_run_revision" AND resource.labels.service_name="express-proxy" AND logName=~"run.googleapis.com%2F(stdout|stderr)$"' \
   --project=mixpanel-gtm-training --limit=50 --freshness=24h --format=json \
-  | jq -r '.[] | [.timestamp, .severity, ((.jsonPayload.message // .textPayload // "") | split("?")[0] | .[0:200]), (.jsonPayload.error // "" | tostring | .[0:200])] | @tsv'
+  | jq -r '.[] | [.timestamp, .severity, ((.jsonPayload.message // .textPayload // "") | gsub("\\?[^ ]*"; "") | .[0:300]), (.jsonPayload.error // "" | tostring | .[0:200])] | @tsv'
 ```
 
 Errors only: add `AND severity>=ERROR` inside the quotes. A stack trace on plain stderr can have no severity, so also read the
@@ -43,6 +43,7 @@ gcloud logging read \
 | `[region] eu POST /track/ -> <host>` | normal: a request with a region prefix |
 | `[express] 4xx <method> <path>` (WARNING) | a bad request from a client. It posts no alert |
 | `[upstream] /<type> request failed` (ERROR) | Mixpanel failed after all the retries. The client got a 500 |
+| `[HPM] Error occurred while proxying request <path> to <host> [<code>]` | `/record`, `/flags` or an SDK file failed on the way to Mixpanel |
 | `[slack-alerts] post failed` (WARNING) | an alert did not reach Slack |
 | 404 on `/etc/passwd`, `/login` and the like | scanners. Ignore them |
 

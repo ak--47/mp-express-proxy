@@ -23,8 +23,8 @@ Entry shape: `- <yyyy-mm-dd>: <what was decided or learned>. Why: <the reason>. 
   another 4xx is not retried. Why: Mixpanel hung for 9 s and sent an HTML page, and clients got 500s. The old retry covered
   network errors only.
 - 2026-11-30: the region is the first part of the path (`/us`, `/eu`, `/in`). Why: `api_host` is the only SDK option that
-  reaches events, replay and flags. Rejected: a query parameter (the SDK adds it to events only), a header (the SDK has no
-  option for one), one service per region.
+  reaches events, replay and flags. Rejected: a query parameter (the SDK leaves it off replay and flags), a header (the SDK
+  has no option for one). It replaces the need for one service per region.
 - 2026-11-30: Cloud Run is the only host (AK). Why: not recorded.
 - 2026-11-30: a deploy goes to a revision with no traffic first, and rolls back if the live smoke test fails (AK). Why: not
   recorded.

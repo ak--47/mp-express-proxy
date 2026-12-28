@@ -23,7 +23,10 @@ fi
 # On its own line: a failed diff stops the script. It must never read as "only docs changed".
 changed="$(git diff --name-only --no-renames "$before" "$after")"
 
-if [[ -n "$changed" ]] && ! grep -qvE "$DOCS" <<<"$changed"; then
+# grep exits 1 when no line is left. Any other failure stops the script.
+source="$(grep -vE "$DOCS" <<<"$changed" || [[ $? -eq 1 ]])"
+
+if [[ -n "$changed" && -z "$source" ]]; then
   echo "only docs changed: no deploy" >&2
   echo "deploy=false"
 else

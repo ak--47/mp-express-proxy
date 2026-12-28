@@ -38,11 +38,10 @@ files start a deploy.
 These send real events to the test projects, and need the values in `.env` (names in `.env.example`).
 
 ```bash
-npm run test:live        # before each push that changes code; CI runs it too
+npm run test:live        # before each push; CI runs it too
 npm run test:delivery    # only for a change to routing or forwarding; never in CI
 ```
 
-- A docs-only change needs neither.
 - `test:delivery` can fail for a reason outside the change. Read `TODO.md` for a known one, and show the exact error.
 - `npm run test:browser` drives the demo page in headless Chrome. Run it when `demo/` or the SDK routes change.
 
