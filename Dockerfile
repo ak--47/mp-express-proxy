@@ -1,5 +1,5 @@
 # Cloud Run image for express-proxy. Built by cloudbuild.yaml (scripts/deploy.sh, or CD on push to main).
-FROM node:24-slim
+FROM node:25-slim
 
 WORKDIR /usr/src/app
 ENV RUNTIME=prod PORT=8080
