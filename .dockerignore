@@ -3,3 +3,6 @@
 !server.js
 !package.json
 !package-lock.json
+
+# research/ is local only: sensitive data, raw files, scratch work (ak-repo-setup)
+/research/

@@ -6,3 +6,6 @@ samconfig.toml
 
 # plans/ (ak-repo-setup)
 /plans/
+
+# research/ is local only: sensitive data, raw files, scratch work (ak-repo-setup)
+/research/
