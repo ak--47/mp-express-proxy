@@ -3,6 +3,7 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && format('manual deploy
 
 # PR and push: typecheck, lint, unit tests, live tests (real Mixpanel), Docker build.
 # Push to main: all of the above, then deploy (scripts/deploy.sh): no-traffic candidate -> smoke -> 100% -> smoke.
+# A push to main that changes only docs runs the checks and skips the deploy (scripts/deploy-needed.sh).
 on:
   pull_request:
     branches: [main]
@@ -22,6 +23,27 @@ env:
   PUPPETEER_SKIP_DOWNLOAD: "true" # browser tests are local only
 
 jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name != 'pull_request'
+    outputs:
+      deploy: ${{ steps.pick.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0 # the diff needs the commit before the push
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            ./scripts/deploy-needed.sh "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT" # a manual run always deploys
+          fi
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -87,8 +109,8 @@ jobs:
     name: Deploy to Cloud Run
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [unit, live, docker]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [changes, unit, live, docker]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.deploy == 'true'
     permissions:
       contents: read
       id-token: write
@@ -129,7 +151,7 @@ jobs:
   notify-failure:
     name: Slack alert on main failure
     runs-on: ubuntu-latest
-    needs: [unit, live, docker, deploy]
+    needs: [changes, unit, live, docker, deploy]
     if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     steps:
       - name: Post to #fde
@@ -139,7 +161,7 @@ jobs:
           SHA: ${{ github.sha }}
           MSG: ${{ github.event.head_commit.message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RESULTS: "unit=${{ needs.unit.result }} live=${{ needs.live.result }} docker=${{ needs.docker.result }} deploy=${{ needs.deploy.result }}"
+          RESULTS: "changes=${{ needs.changes.result }} unit=${{ needs.unit.result }} live=${{ needs.live.result }} docker=${{ needs.docker.result }} deploy=${{ needs.deploy.result }}"
         run: |
           set -euo pipefail
           if [ -z "$WEBHOOK" ]; then

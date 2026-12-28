@@ -2,16 +2,19 @@
 .git
 .github
 .claude
+.agents
+.ak-repo-setup.json
 .vscode
 node_modules
 archive
+/docs/
 plans
 memory-archive
 tests
 demo
 scripts
 .env
-*.md
+/*.md
 
 # google-github-actions/auth writes the service-account key here. Never upload it.
 gha-creds-*.json

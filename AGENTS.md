@@ -8,7 +8,7 @@ One place only: Cloud Run `express-proxy`, project `mixpanel-gtm-training`, `us-
 
 ## Ship path
 
-Merge to `main` deploys to production. [scripts/deploy.sh](scripts/deploy.sh) deploys a no-traffic `candidate` revision, smoke-tests it, moves traffic, and smoke-tests again (rolling back on failure). Every route change therefore needs a check in [tests/contract.js](tests/contract.js): that file is the smoke gate for every deploy.
+Merge to `main` deploys to production. A merge that changes only docs does not: [scripts/deploy-needed.sh](scripts/deploy-needed.sh) holds the list. When the service starts to read a file on that list, take the file off it. [scripts/deploy.sh](scripts/deploy.sh) deploys a no-traffic `candidate` revision, smoke-tests it, moves traffic, and smoke-tests again (rolling back on failure). Every route change therefore needs a check in [tests/contract.js](tests/contract.js): that file is the smoke gate for every deploy.
 
 Before you push:
 - `npm run typecheck`, `npm run lint` and `npm test` are green (no network).
@@ -23,7 +23,7 @@ Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gclou
 - **Privacy.** The proxy carries other people's tracking data. Logs and Slack alerts carry the route, status and error only: never a body, query string, header or token. [components/slackAlerts.js](components/slackAlerts.js) `scrub()` is the last line of defense, not the first.
 - **Fixed upstreams.** Upstream hosts are constants (`API_HOSTS`, `cdn.mxpnl.com`). No request value may choose a host; a region prefix only picks one of the 3 constants.
 - **Client errors are 4xx.** A bad request from a client logs a WARNING and posts no alert. 5xx means our bug or an upstream failure, and it alerts #fde.
-- **Public repo.** Secrets live in GitHub Actions secrets (`MIXPANEL_TOKEN`, `SLACK_ALERT_WEBHOOK_URL`; CI deploys through Workload Identity Federation, no key) and Secret Manager (`fde-slack-alert-webhook`). Commit none of them, and none in `plans/` or `MEMORY.md`.
+- **Public repo.** Secrets live in GitHub Actions secrets (`MIXPANEL_TOKEN`, `SLACK_ALERT_WEBHOOK_URL`; CI deploys through Workload Identity Federation, no key) and Secret Manager (`fde-slack-alert-webhook`). Commit none of them, and none in `MEMORY.md` or `TODO.md`.
 
 ## Linting and types
 
@@ -40,18 +40,55 @@ Deploy only through `scripts/deploy.sh` (CD, or `npm run deploy`). A bare `gclou
 - Mixpanel `/track?verbose=1` answers `status: 1` even for an unknown token. Only `/record` and `/flags` prove that a token is valid, so the contract tests use them for that.
 - Puppeteer is ESM-only. The browser suite loads it with `import()`; `npm run test:browser` sets `--experimental-vm-modules`.
 
-## Planning & Artifacts
+<!-- ak-repo-setup:plans v3 -->
+## Plans
 
-Specs, implementation plans, research notes, and working context docs live in `./plans/`. Write ALL new planning artifacts there, not as root-level TODO/NOTES files or ad-hoc docs/ folders.
+Specs, plans, research notes and working context go in `plans/`, not in root files or an ad-hoc `docs/` folder. One file
+(`<yyyy-mm-dd>-<desc>.md`) or one folder per effort. Move it whole when its state changes.
 
-- `./plans/`: active work (flat files, or one subfolder per larger effort: spec.md, handoff.md, research/).
-- `./plans/completed/`: finished plans, moved here whole once shipped.
-- `./plans/` is version-controlled in a public repo: never put secrets, tokens, or customer data in these docs.
+- `plans/active/`: work in progress.
+- `plans/completed/`: shipped.
+- `plans/abandoned/`: stopped. Add one line at the top: the date and why.
+- `plans/` is local only (gitignored).
+<!-- /ak-repo-setup:plans -->
 
+<!-- ak-repo-setup:todo v3 -->
+## TODO
+
+[TODO.md](TODO.md) holds small tasks for later: each fits in one session and needs no plan. Newest first, one
+`## <task> (<priority>; noted <yyyy-mm-dd>)` section each. Remove a task when it ships. A task that needs a spec
+becomes a plan in `plans/active/`.
+<!-- /ak-repo-setup:todo -->
+
+<!-- ak-repo-setup:memory v3 -->
 ## Memory
 
-**[MEMORY.md](MEMORY.md)** at the repo root is the running log of shipped work and decisions. Newest first. Read it before you change behavior that a past decision set, or when a task refers to earlier work. Update it every time you ship: what shipped, what was decided, what broke and how it was fixed. Open `memory-archive/` only when a task needs history older than the live file.
+[MEMORY.md](MEMORY.md) says why this repo is the way it is. Git says what changed. Never write the same thing in both.
 
-**MEMORY.md is capped at 5,000 words, and an entry is an index, not a record**: date, what shipped or was decided, and a link to the spec, deliverable, or plan carrying the real detail. When the file passes 5,000 words, sweep it: promote anything durable out of the entries about to leave, then move whole entries verbatim, oldest first, into `memory-archive/YYYY-MM.md`. Archived entries are never edited or rewritten.
+- **Add** a decision and its reason (who made it, what was rejected), or something learned that the code does not show (a
+  measured fact, an outside limit, a dead end). Never secrets or customer data.
+- **Never add** what shipped, files changed, versions, PR lists or test counts. Most commits need no entry.
+- **Read it** before you change behavior a past decision set. Never `@`-import it.
+- **A reversed decision**: add a new entry that says what it replaces. Move the old one to the archive.
+- **It archives itself** at 5,000 words: move whole entries word for word, oldest first, into
+  `memory-archive/YYYY-MM.md`, and never edit them there. Look there for early choices. Run `node scripts/check-memory-cap.mjs`
+  before each commit.
+<!-- /ak-repo-setup:memory -->
 
-`scripts/check-memory-cap.mjs` enforces the cap; it runs in `npm test` (`tests/unit/memory-cap.test.js`), so CI runs it.
+## Memory notes
+
+- The cap check runs in `npm test` (`tests/unit/memory-cap.test.js`), so CI runs it.
+- This repo is public. `MEMORY.md`, `TODO.md` and `memory-archive/` are readable by anyone: no customer name, internal URL or
+  person's detail.
+
+<!-- ak-repo-setup:guardrails v3 -->
+## Guardrails
+
+- No AI attribution in any commit, tag, PR, issue or release: no Co-Authored-By trailer for an AI tool, no
+  "Generated with" footer. `.claude/hooks/block-ai-attribution.sh` blocks it, and `.claude/settings.json` turns
+  Claude Code's attribution off.
+- oxlint lints each JS or TS file an agent writes (`.claude/hooks/oxlint-on-edit.sh`). Fix what it reports.
+  Repo rules and overrides go in `oxlint.config.mts`; ak-repo-setup never rewrites that file.
+- The hook files in `.claude/hooks/` come from ak-repo-setup. Do not edit them here. Change them in ak-repo-setup,
+  then run its apply in this repo.
+<!-- /ak-repo-setup:guardrails -->
